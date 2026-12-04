@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="zh-Hant">
+<html lang="zh-Hant" class="hw-locked">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
@@ -204,15 +204,61 @@ textarea{min-height:70px;resize:vertical}
   .hw-bgm-vol{flex:1;width:auto;max-width:none}
 }
 </style>
-</head>
-<body>
+<style id="hw-gate-style">
+html.hw-locked body{overflow:hidden}
+html.hw-locked body>header,html.hw-locked main.wrap{display:none!important}
+#hwBootGate{position:fixed;inset:0;z-index:10001;display:grid;place-content:center;text-align:center;padding:24px;background:#100b1b;color:#f3dfa2}
+.hwa-mask{overflow:auto!important;background:radial-gradient(ellipse at top,rgba(48,32,68,.24),rgba(11,7,17,.18) 75%)!important}
+.hwa-box{max-width:440px!important;margin:auto;max-height:95dvh;overflow:auto}.hwa-box h3{font-size:1.5rem}.hwa-hint{line-height:1.8}
+</style><style id="hw-welcome-style">
+/* Visual-only effects; never enable quiz, music or controls before authentication. */
+html.hw-locked #hwCandles{display:block!important;z-index:2}
+html.hw-locked #hwStardust{display:block!important;z-index:10001}
+.hwa-mask .hwa-box{position:relative;z-index:1;box-shadow:0 0 46px rgba(201,162,77,.18),0 20px 70px rgba(0,0,0,.6)}
+#hwWelcomeFx{position:fixed;inset:0;z-index:10003;pointer-events:none;display:grid;place-items:center;overflow:hidden}
+#hwWelcomeFx[hidden]{display:none!important}
+.hw-welcome-card{position:relative;max-width:min(90vw,540px);padding:30px 40px;text-align:center;border:1px solid #e8c978;border-radius:22px;background:radial-gradient(ellipse at top,rgba(67,44,85,.97),rgba(14,9,25,.97));color:#f3dfa2;box-shadow:0 0 65px rgba(214,173,80,.3);animation:hwWelcomeCard 4.6s both}
+.hw-welcome-card:before{content:"";position:absolute;inset:8px;border:1px solid rgba(201,162,77,.35);border-radius:16px}
+.hw-welcome-icon{font-size:42px;margin-bottom:10px}.hw-welcome-title{font-size:1.7rem;margin:8px 0;line-height:1.5}.hw-welcome-name{font-weight:700;overflow-wrap:anywhere}.hw-welcome-copy{color:#e7dcc0;font-size:1rem;line-height:1.8;margin:8px 0}.hw-welcome-note{font-size:.8rem;opacity:.7}
+.hw-welcome-spark{position:absolute;left:50%;top:50%;font-size:var(--size);color:#f8df9c;text-shadow:0 0 13px #c9a24d;animation:hwWelcomeSpark 2.8s var(--delay) both}
+@keyframes hwWelcomeCard{0%{opacity:0;transform:translateY(22px) scale(.88)}15%,80%{opacity:1;transform:translateY(0) scale(1)}100%{opacity:0;transform:translateY(-12px) scale(1.02)}}
+@keyframes hwWelcomeSpark{0%{opacity:0;transform:translate(0,0) scale(.2)}20%{opacity:1}100%{opacity:0;transform:translate(var(--x),var(--y)) rotate(150deg) scale(.6)}}
+@media(prefers-reduced-motion:reduce){.hw-welcome-card{animation:none}.hw-welcome-spark{display:none}}
+@media(max-width:480px){.hw-welcome-card{padding:26px}.hw-welcome-title{font-size:1.4rem}}
+</style><style id="hw-hogwarts-arrival-style">
+#hwWelcomeFx{background:radial-gradient(ellipse at center,rgba(12,6,20,.08),rgba(5,3,10,.38));animation:hwArrivalFade 6.2s both}
+.hw-welcome-card{padding:28px 36px 26px;border:2px solid #c5a15d;border-radius:5px 24px 5px 24px;background:radial-gradient(ellipse at 50% 15%,#f8edcd,#ddc391 85%);color:#38271b;box-shadow:0 0 75px #d9ac4c55,0 18px 55px #000a;animation:hwLetterReveal 6.2s both}
+.hw-welcome-card:before{inset:10px;border-color:#8d6d3a66;border-radius:3px 16px 3px 16px}
+.hw-welcome-title{color:#44311b!important;text-shadow:none;font-size:1.6rem;letter-spacing:2px}
+.hw-welcome-copy{color:#53402c}.hw-welcome-note{color:#675236}.hw-letter-top{font-family:Cinzel,serif;letter-spacing:3px;font-size:.65rem;margin-bottom:12px}
+.hw-welcome-name{font-size:1.25rem}.hw-welcome-role{font-size:.95rem;color:#765023;margin:8px 0}
+.hw-wax-seal{width:55px;height:55px;display:grid;place-content:center;border:4px double #c5a45d;border-radius:48% 45% 49% 43%;background:radial-gradient(circle at 35% 25%,#b74343,#6d1520);color:#ead496;font-family:Cinzel,serif;font-size:1.6rem;margin:0 auto 12px;box-shadow:0 3px 5px #38271855}
+.hw-house-banners{position:absolute;top:0;left:50%;transform:translateX(-50%);display:flex;gap:14px;animation:hwBanners 6.2s both}
+.hw-house{width:61px;height:126px;padding-top:35px;text-align:center;font-weight:700;font-size:.95rem;color:#f6df9a;border:2px solid #c9a24d;clip-path:polygon(0 0,100% 0,100% 83%,50% 100%,0 83%);box-shadow:inset 7px 0 15px #ffffff14,inset -7px 0 15px #0005}
+.hw-red{background:#7b2430}.hw-blue{background:#193a67}.hw-yellow{background:#a17a1e}.hw-green{background:#1a563d}
+.hw-snitch-flight{position:absolute;top:22%;left:50%;width:130px;height:45px;display:flex;justify-content:center;align-items:center;z-index:2;animation:hwSnitchFlight 5.4s .15s both;filter:drop-shadow(0 0 12px #f9d87888)}
+.hw-snitch-ball{position:relative;display:block;width:28px;height:28px;flex-shrink:0;border-radius:50%;border:2px solid #c29639;background:repeating-linear-gradient(30deg,transparent 0 6px,#7f571855 7px 8px),radial-gradient(circle at 30% 25%,#fff6c8,#e9b844 45%,#996619);box-shadow:0 0 17px #f4d57d88}
+.hw-snitch-wing{display:block;width:48px;height:21px;border-top:2px solid #f7e8bf;background:repeating-linear-gradient(165deg,#f1e8cdcc 0 2px,#fff1 3px 5px);border-radius:85% 0 80% 15%;transform-origin:right center;animation:hwWing .14s ease-in-out infinite alternate}
+.hw-snitch-wing.right{transform-origin:left center;scale:-1 1}
+@keyframes hwWing{from{transform:rotate(-28deg) scaleY(.5)}to{transform:rotate(20deg) scaleY(1)}}
+@keyframes hwSnitchFlight{0%{opacity:0;transform:translate(-60vw,10vh) rotate(-18deg)}12%{opacity:1}40%{transform:translate(13vw,-1vh) rotate(15deg)}65%{transform:translate(-22vw,28vh) rotate(-15deg)}82%{opacity:1;transform:translate(12vw,3vh) rotate(10deg)}100%{opacity:0;transform:translate(65vw,-16vh) rotate(-25deg)}}
+@keyframes hwLetterReveal{0%{opacity:0;transform:translateY(65px) rotate(-8deg) scale(.65)}17%,82%{opacity:1;transform:translateY(0) rotate(0) scale(1)}100%{opacity:0;transform:translateY(-15px) scale(1.02)}}
+@keyframes hwBanners{0%{opacity:0;translate:0 -100%}15%,84%{opacity:.95;translate:0 0}100%{opacity:0;translate:0 -18%}}
+@keyframes hwArrivalFade{0%,100%{opacity:0}10%,87%{opacity:1}}
+@media(max-width:480px){.hw-house{height:100px;width:48px;padding-top:27px;font-size:.8rem}.hw-house-banners{gap:10px}.hw-welcome-card{padding:27px 24px;max-width:90vw}.hw-welcome-title{font-size:1.3rem}.hw-welcome-copy{font-size:.9rem}.hw-snitch-flight{top:18%}}
+@media(prefers-reduced-motion:reduce){#hwWelcomeFx,.hw-welcome-card,.hw-house-banners,.hw-snitch-flight,.hw-snitch-wing{animation:none!important}.hw-snitch-flight{display:none}.hw-house-banners{opacity:.8}}
+</style><style id="hw-office-role-style">
+#hwOfficeBtn[hidden]{display:none!important}
+html:not(.hw-teacher) #office{display:none!important}
+</style></head>
+<body><div id="hwBootGate" role="status"><h2>霍格華茲題庫學院</h2><p>正在準備登入畫面…</p><noscript>請啟用 JavaScript 才能登入使用。</noscript></div>
 <header>
   <div class="brand"><img class="ico-md" data-ico="castle" alt="霍格華茲城堡"><div><h1>霍格華茲題庫學院</h1><small>「Mischief Managed」— 答錯的題目會自動收進錯題本</small></div></div>
   <nav class="toolbar">
     <button class="btn btn-ico" onclick="show('home')"><img class="ico-sm" data-ico="hat" alt="">分院首頁</button>
     <button class="btn btn-ico" onclick="show('notebook')"><img class="ico-sm" data-ico="pensieve" alt="">錯題本</button>
     <button class="btn btn-ico" onclick="show('stats')"><img class="ico-sm" data-ico="snitch" alt="">學習統計</button>
-    <button class="btn btn-ico" onclick="openOffice()"><img class="ico-sm" data-ico="wand" alt="">校長室</button>
+    <button id="hwOfficeBtn" class="btn btn-ico hidden" hidden onclick="openOffice()"><img class="ico-sm" data-ico="wand" alt="">校長室</button>
   <div class="hw-bgm" title="霍格華茲城堡燭火夜曲">
 <button type="button" id="hwBgmBtn" class="btn small hw-bgm-btn" aria-pressed="false">🎵 播放配樂</button>
 <button type="button" id="hwBgmMute" class="btn small ghost hw-bgm-ico" aria-label="靜音或恢復音量" title="靜音／恢復" style="border:none;background:transparent">🔊</button>
@@ -350,7 +396,6 @@ const SUBJECTS=[
   {name:'國文',icon:'map'},{name:'數學',icon:'vault'},{name:'英文',icon:'hedwig'},
   {name:'物理',icon:'broom'},{name:'地科',icon:'train'},{name:'化學',icon:'potion'},{name:'生物',icon:'frog'}
 ];
-const OFFICE_PASSWORD='hogwarts'; // ★請改成你自己的校長室密語
 const KEY_BANK='hw_bank_v1', KEY_WRONG='hw_wrong_v1', KEY_STU='hw_student_v1';
 const KEY_STATS='hw_stats_v2', KEY_STATS_OLD='hw_stats_v1', KEY_EXAMS='hw_exams_v1', KEY_ACTIVE='hw_exam_active_v1';
 const SECTIONS=['home','quiz','exam','result','notebook','stats','office'];
@@ -1055,13 +1100,7 @@ function practiceWrong(){
 }
 
 /* ===== 校長室 ===== */
-function openOffice(){
-  if(officeUnlocked)return show('office');
-  const p=prompt('🪄 請出示校長室通行密語：');
-  if(p===null)return;
-  if(p===OFFICE_PASSWORD){officeUnlocked=true;show('office')}
-  else alert('密語錯誤，校長室的門沒有開。');
-}
+function openOffice(){show('office')}
 function renderOffice(){
   $('#offStats').innerHTML=SUBJECTS.map(s=>`<span class="chip">${ico(s.icon,'ico-xs')}${s.name} ${bank.filter(q=>q.subject===s.name).length} 題</span>`).join('')
     +`<br><span class="chip">單選 ${bank.filter(q=>q.type==='single').length}</span><span class="chip">多選 ${bank.filter(q=>q.type==='multi').length}</span><span class="chip">填充 ${bank.filter(q=>q.type==='fill').length}</span>`;
@@ -1299,7 +1338,7 @@ function downloadText(name,text,mime){
 }
 
 /* ===== 初始化 ===== */
-document.addEventListener('DOMContentLoaded',async()=>{
+document.addEventListener('hw:authenticated',async()=>{
   document.querySelectorAll('img[data-ico]').forEach(im=>im.src=ICONS[im.dataset.ico]||'');
   if(!bank.length){
     try{const r=await fetch('questions.json',{cache:'no-store'});if(r.ok){const d=await r.json();if(Array.isArray(d))bank=d.map(normQ)}}catch(e){}
@@ -1328,7 +1367,7 @@ document.addEventListener('DOMContentLoaded',async()=>{
   $('#editor').addEventListener('change',e=>{if(e.target.id==='eType')syncEditorType()});
   window.addEventListener('beforeunload',()=>{if(exam&&!exam.submitted)saveActive()});
   show('home');
-});
+},{once:true});
 </script>
 
 <div id="hwCandles" aria-hidden="true"></div>
@@ -1617,6 +1656,60 @@ document.addEventListener('DOMContentLoaded',async()=>{
 })();
 </script>
 <!-- ===== 霍格華茲雲端登入（Supabase）===== -->
+<div id="hwWelcomeFx" hidden>
+ <div id="hwWelcomeSparks" aria-hidden="true"></div>
+ <div class="hw-house-banners" aria-hidden="true"><span class="hw-house hw-red">勇氣</span><span class="hw-house hw-blue">智慧</span><span class="hw-house hw-yellow">忠誠</span><span class="hw-house hw-green">企圖</span></div>
+ <div class="hw-snitch-flight" aria-hidden="true"><i class="hw-snitch-wing left"></i><b class="hw-snitch-ball"></b><i class="hw-snitch-wing right"></i></div>
+ <div class="hw-welcome-card" role="status" aria-live="polite" aria-atomic="true">
+  <div class="hw-letter-top" aria-hidden="true">HOGWARTS · WELCOME BACK</div>
+  <div class="hw-wax-seal" aria-hidden="true">H</div>
+  <h2 class="hw-welcome-title">霍格華茲・學籍確認</h2>
+  <div id="hwWelcomeName" class="hw-welcome-name"></div>
+  <p id="hwWelcomeRole" class="hw-welcome-role"></p>
+  <p class="hw-welcome-copy">大廳燭火已點亮，金色飛賊為你領路。<br>翻開魔法課本，展開今天的學習冒險！</p>
+  <div class="hw-welcome-note">學院大門已開啟 · 訊息稍後自動消失</div>
+ </div>
+</div>
+<script>
+(function(){
+ var timer=null;
+ function clear(){clearTimeout(timer);document.getElementById('hwWelcomeFx').hidden=true;document.getElementById('hwWelcomeSparks').replaceChildren()}
+ window.hwWelcome={hide:clear,show:function(name,role){
+   if(!window.hwGate||!window.hwGate.isReady())return;
+   clear();
+   document.getElementById('hwWelcomeName').textContent=String(name||'魔法學徒');
+   document.getElementById('hwWelcomeRole').textContent=role==='teacher'?'教授，歡迎返回學院授課。':'學徒，歡迎重返霍格華茲。';
+   var box=document.getElementById('hwWelcomeFx'),sparks=document.getElementById('hwWelcomeSparks');
+   if(!window.matchMedia('(prefers-reduced-motion: reduce)').matches){
+     for(var i=0;i<36;i++){
+       var el=document.createElement('span'),angle=Math.PI*2*i/36,r=150+Math.random()*230;
+       el.className='hw-welcome-spark';el.textContent=i%3?'✦':'✧';
+       el.style.setProperty('--x',Math.cos(angle)*r+'px');el.style.setProperty('--y',Math.sin(angle)*r+'px');
+       el.style.setProperty('--delay',Math.random()*.5+'s');el.style.setProperty('--size',(12+Math.random()*14)+'px');sparks.appendChild(el);
+     }
+   }
+   box.hidden=false;timer=setTimeout(clear,6200);
+ }};
+})();
+</script>
+<script>
+(function(){
+ let ready=false;
+ window.hwGate={isReady:()=>ready,lock:function(){
+ ready=false;document.documentElement.classList.add('hw-locked');
+ if(window.hwWelcome)window.hwWelcome.hide();
+ document.querySelectorAll('body>header,main.wrap').forEach(e=>e.inert=true);
+ document.querySelectorAll('audio,video').forEach(e=>e.pause());
+ if(typeof stopTimer==='function')stopTimer();
+ if(typeof exam!=='undefined'&&exam){exam.inView=false;exam.tcur=Date.now()}
+ if(typeof officeUnlocked!=='undefined')officeUnlocked=false;
+ },unlock:function(){ready=true;document.documentElement.classList.remove('hw-locked');document.querySelectorAll('body>header,main.wrap').forEach(e=>e.inert=false)}};
+ ['show','startPick','startQuiz','startExam','restoreExam','startTimer','onTick','pickKey','fillInput','fillKey','submit','next','finish','gotoQ','toggleFlag','clearAns','confirmSubmit','submitExam','discardExam','practiceWrong','removeWrong','openOffice','openEditor','editQ','saveQ','delQ','clearBank','clearStats','viewLog','importCSV','importJSON','exportJSON','downloadText','persist','recordAnswer'].forEach(function(n){const original=window[n];if(typeof original==='function')window[n]=function(){if(!ready)return;return original.apply(this,arguments)}});
+ document.addEventListener('click',function(e){if(!ready&&!e.target.closest('.hwa-mask,#hwBootGate')){e.preventDefault();e.stopImmediatePropagation()}},true);
+ document.addEventListener('play',function(e){if(!ready&&e.target.pause)e.target.pause()},true);
+ window.hwGate.lock();
+})();
+</script>
 <script>
 /* ============================================================
  * hw-auth.js｜霍格華茲題庫學院 × Supabase 登入與雲端紀錄
@@ -1652,6 +1745,8 @@ document.addEventListener('DOMContentLoaded',async()=>{
   var rawSetItem = Storage.prototype.setItem;
   var rawRemoveItem = Storage.prototype.removeItem;
   var $ = {}, mode = 'login';
+  var activating=null,generation=0,initialized=false;
+  var OWNER_KEY='hw_local_owner_v2';
 
   /* ===== ③ 攔截 localStorage 寫入：原程式每次存檔，自動排入雲端上傳佇列 ===== */
   Storage.prototype.setItem = function (key, value) {
@@ -1659,96 +1754,90 @@ document.addEventListener('DOMContentLoaded',async()=>{
     if (this === window.localStorage && currentUser && SYNC_KEYS.indexOf(key) !== -1) {
       pending[key] = String(value);
       clearTimeout(pushTimer);
-      pushTimer = setTimeout(flushPending, 1200);
+      pushTimer = setTimeout(function(){flushPending().catch(function(){})}, 1200);
     }
   };
 
-  function flushPending() {
+  var uploadJob=null;
+  function schedulePush(ms){clearTimeout(pushTimer);pushTimer=setTimeout(function(){flushPending().catch(function(){})},ms)}
+  function flushPending(){
     clearTimeout(pushTimer);
-    if (!sb || !currentUser) return Promise.resolve();
-    var keys = Object.keys(pending);
-    if (!keys.length) return Promise.resolve();
-    var now = new Date().toISOString();
-    var rows = keys.map(function (k) {
-      return { user_id: currentUser.id, data_key: k, data_text: pending[k], updated_at: now };
-    });
-    pending = {};
-    setStatus('同步中…');
-    return sb.from(TABLE).upsert(rows, { onConflict: 'user_id,data_key' }).then(function (res) {
-      if (res.error) {
-        rows.forEach(function (r) { if (!(r.data_key in pending)) pending[r.data_key] = r.data_text; });
-        setStatus('同步失敗，5 秒後自動重試', true);
-        pushTimer = setTimeout(flushPending, 5000);
-      } else {
-        setStatus('已同步雲端 ✔');
-      }
-    });
+    if(uploadJob)return uploadJob.then(flushPending);
+    if(!sb||!currentUser||!Object.keys(pending).length)return Promise.resolve();
+    var userId=currentUser.id,token=generation,now=new Date().toISOString();
+    var rows=Object.keys(pending).map(function(k){return {user_id:userId,data_key:k,data_text:pending[k],updated_at:now}});
+    pending={};setStatus('同步中…');
+    uploadJob=Promise.resolve(sb.from(TABLE).upsert(rows,{onConflict:'user_id,data_key'})).then(function(res){
+      if(res.error)throw res.error;
+      if(token===generation)setStatus('已同步雲端 ✔');
+    }).catch(function(e){
+      if(token===generation){rows.forEach(function(r){if(!(r.data_key in pending))pending[r.data_key]=r.data_text});setStatus('同步失敗，5 秒後重試',true);schedulePush(5000)}
+      throw e;
+    }).finally(function(){uploadJob=null});
+    return uploadJob;
   }
 
   // 切換分頁或關閉前，立即送出未上傳的紀錄
   document.addEventListener('visibilitychange', function () {
-    if (document.visibilityState === 'hidden') flushPending();
+    if (document.visibilityState === 'hidden') flushPending().catch(function(){});
   });
 
   /* ===== ④ 登入後：雲端有資料→以雲端為準寫回本機；雲端沒有→把本機資料上傳 ===== */
-  function syncFromCloud(user) {
-    return sb.from(TABLE).select('data_key,data_text').eq('user_id', user.id).then(function (res) {
-      if (res.error) throw res.error;
-      var cloud = {};
-      (res.data || []).forEach(function (r) { cloud[r.data_key] = r.data_text; });
-      var changed = false, toUpload = [], now = new Date().toISOString();
-      SYNC_KEYS.forEach(function (k) {
-        if (cloud[k] !== undefined) {
-          if (localStorage.getItem(k) !== cloud[k]) {
-            rawSetItem.call(localStorage, k, cloud[k]);
-            changed = true;
-          }
-        } else {
-          var local = localStorage.getItem(k);
-          if (local !== null) toUpload.push({ user_id: user.id, data_key: k, data_text: local, updated_at: now });
-        }
-      });
-      if (!toUpload.length) return changed;
-      return sb.from(TABLE).upsert(toUpload, { onConflict: 'user_id,data_key' }).then(function (r2) {
-        if (r2.error) throw r2.error;
-        return changed;
-      });
+  function syncFromCloud(user,token){
+    return sb.from(TABLE).select('data_key,data_text').eq('user_id',user.id).then(function(res){
+      if(res.error)throw res.error;
+      if(token!==generation)throw new Error('登入狀態已變更');
+      var owner=localStorage.getItem(OWNER_KEY),cloud={};
+      (res.data||[]).forEach(function(r){if(SYNC_KEYS.indexOf(r.data_key)!==-1)cloud[r.data_key]=r.data_text});
+      if(owner!==user.id){
+        var backup={};SYNC_KEYS.concat(['hw_exam_active_v1']).forEach(function(k){var v=localStorage.getItem(k);if(v!==null)backup[k]=v});
+        if(Object.keys(backup).length)rawSetItem.call(localStorage,'hw_previous_local_backup_v2',JSON.stringify({owner:owner,data:backup}));
+        SYNC_KEYS.concat(['hw_exam_active_v1']).forEach(function(k){rawRemoveItem.call(localStorage,k)});
+      }
+      SYNC_KEYS.forEach(function(k){if(cloud[k]!==undefined)rawSetItem.call(localStorage,k,cloud[k])});
+      rawSetItem.call(localStorage,OWNER_KEY,user.id);
     });
   }
-
-  function loadProfile(user) {
-    return sb.from('profiles').select('role,display_name').eq('id', user.id).maybeSingle().then(function (res) {
-      var d = res.data || {};
-      currentRole = d.role || 'student';
-      currentName = d.display_name || (user.email || '').split('@')[0];
+  function loadProfile(user){
+    return sb.from('profiles').select('role,display_name').eq('id',user.id).maybeSingle().then(function(res){
+      if(res.error)throw res.error;var d=res.data||{};currentRole=d.role==='teacher'?'teacher':'student';currentName=d.display_name||(user.email||'').split('@')[0];
     });
   }
-
-  function activate(user) {
-    authUser = user;
-    return loadProfile(user)
-      .then(function () { return syncFromCloud(user); })
-      .then(function (changed) {
-        currentUser = user;
-        renderButton();
-        setStatus('已登入，紀錄自動同步 ✔');
-        if (changed) location.reload(); // 讓原程式重新讀取雲端資料
-      })
-      .catch(function (e) {
-        currentUser = null; // 同步失敗時不上傳，保護雲端資料
-        renderButton();
-        setStatus('雲端同步失敗：' + (e.message || e), true);
-      });
+  function refreshAppState(){
+    bank=load(KEY_BANK,[]);if(!Array.isArray(bank))bank=[];bank=bank.map(normQ);
+    wrongAll=load(KEY_WRONG,{});stats=load(KEY_STATS,null)||migrateStats(load(KEY_STATS_OLD,{}));examLog=load(KEY_EXAMS,{});
+    quiz=null;exam=null;lastResult=null;activeCtx=null;officeUnlocked=false;
+    if(initialized){document.getElementById('stuName').value=localStorage.getItem(KEY_STU)||'';restoreExam();show('home')}
+    else{initialized=true;document.dispatchEvent(new Event('hw:authenticated'))}
   }
-
-  function logout() {
-    flushPending()
-      .then(function () { return sb.auth.signOut(); })
-      .then(function () {
-        SYNC_KEYS.forEach(function (k) { rawRemoveItem.call(localStorage, k); }); // 清除本機，避免與下一位使用者混用
-        location.reload();
-      })
-      .catch(function (e) { setStatus('登出失敗：' + (e.message || e), true); });
+  function requireLogin(message){
+    generation++;activating=null;currentUser=null;authUser=null;currentRole='student';currentName='';pending={};clearTimeout(pushTimer);
+    window.hwGate.lock();renderButton();openModal();if(message)setMsg(message,true);setStatus('請先登入');
+  }
+  function activate(user){
+    if(currentUser&&currentUser.id===user.id)return Promise.resolve();
+    if(activating)return activating;
+    var token=++generation;authUser=user;window.hwGate.lock();$.submit.disabled=true;
+    setMsg('正在驗證帳號與載入雲端紀錄…');
+    activating=sb.auth.getUser().then(function(res){
+      if(res.error)throw res.error;
+      if(!res.data||!res.data.user||res.data.user.id!==user.id)throw new Error('登入驗證失敗，請重新登入');
+      return loadProfile(user);
+    }).then(function(){return syncFromCloud(user,token)}).then(function(){
+      if(token!==generation)return;
+      currentUser=user;window.hwGate.unlock();refreshAppState();closeModal();renderButton();setStatus('已登入，紀錄自動同步 ✔');if(window.hwWelcome)window.hwWelcome.show(currentName,currentRole);
+    }).catch(function(e){
+      if(token===generation){currentUser=null;window.hwGate.lock();openModal();renderButton();setMsg('登入或雲端載入失敗：'+zhError(e.message||e),true);setStatus('尚未解鎖',true)}
+    }).finally(function(){if(token===generation){activating=null;$.submit.disabled=false}});
+    return activating;
+  }
+  function logout(){
+    $.btn.disabled=true;
+    return flushPending().then(function(){return sb.auth.signOut()}).then(function(res){
+      if(res&&res.error)throw res.error;
+      SYNC_KEYS.concat(['hw_exam_active_v1',OWNER_KEY]).forEach(function(k){rawRemoveItem.call(localStorage,k)});
+      requireLogin('已登出，請登入後繼續使用。');
+    }).catch(function(e){setStatus('登出未完成，請確認同步後重試：'+(e.message||e),true)}).finally(function(){$.btn.disabled=false});
   }
 
   /* ===== ⑤ 畫面：導覽列按鈕 + 登入／註冊視窗（沿用原本的深色金色風格） ===== */
@@ -1771,11 +1860,11 @@ document.addEventListener('DOMContentLoaded',async()=>{
 
     var mask = document.createElement('div');
     mask.id = 'hwaMask';
-    mask.className = 'hwa-mask hidden';
+    mask.className = 'hwa-mask';
     mask.innerHTML =
       '<div class="hwa-box" role="dialog" aria-modal="true" aria-labelledby="hwaTitle">' +
       '<h3 id="hwaTitle">登入魔法學院</h3>' +
-      '<p class="hwa-hint">學生與老師皆可使用；練習紀錄會自動同步到雲端。</p>' +
+      '<p class="hwa-hint">請先登入或建立帳號，才能使用測驗、配樂、錯題本、統計與校長室。</p>' +
       '<label for="hwaEmail">電子郵件</label>' +
       '<input id="hwaEmail" type="email" autocomplete="email" placeholder="name@example.com">' +
       '<div id="hwaNameWrap" class="hidden"><label for="hwaName">暱稱（選填）</label>' +
@@ -1785,7 +1874,7 @@ document.addEventListener('DOMContentLoaded',async()=>{
       '<div class="hwa-actions"><button type="button" id="hwaSubmit" class="btn gold">登入</button></div>' +
       '<div class="hwa-actions">' +
       '<button type="button" id="hwaSwitch" class="btn ghost">沒有帳號？建立帳號</button>' +
-      '<button type="button" id="hwaClose" class="btn ghost">關閉</button></div>' +
+      '<button type="button" id="hwaClose" class="btn ghost">重新連線</button></div>' +
       '<p id="hwaMsg" class="hwa-msg" aria-live="polite"></p>' +
       '</div>';
     document.body.appendChild(mask);
@@ -1823,15 +1912,48 @@ document.addEventListener('DOMContentLoaded',async()=>{
         openModal();
       }
     });
-    $.close.addEventListener('click', closeModal);
-    mask.addEventListener('click', function (e) { if (e.target === mask) closeModal(); });
+    $.close.addEventListener('click',function(){location.reload()});
     $.switchBtn.addEventListener('click', function () { setMode(mode === 'login' ? 'register' : 'login'); });
     $.submit.addEventListener('click', submitForm);
     $.pwd.addEventListener('keydown', function (e) { if (e.key === 'Enter') submitForm(); });
-    setMode('login');
+    document.addEventListener('focusin',function(e){if(!window.hwGate.isReady()&&!mask.contains(e.target))$.email.focus()});
+    mask.addEventListener('keydown',function(e){
+      if(window.hwGate.isReady())return;
+      if(e.key==='Escape'){e.preventDefault();return}
+      if(e.key!=='Tab')return;
+      var list=Array.from(mask.querySelectorAll('button:not(:disabled),input')).filter(el=>el.getClientRects().length);
+      var first=list[0],last=list[list.length-1];
+      if(e.shiftKey&&document.activeElement===first){e.preventDefault();last.focus()}
+      else if(!e.shiftKey&&document.activeElement===last){e.preventDefault();first.focus()}
+    });
+    setMode('login');$.submit.disabled=true;
+    var boot=document.getElementById('hwBootGate');if(boot)boot.remove();
   }
 
+  function canManageOffice(){return !!currentUser&&window.hwGate.isReady()&&currentRole==='teacher'}
+  function syncOfficeAccess(){
+    var allowed=canManageOffice(),btn=document.getElementById('hwOfficeBtn');
+    document.documentElement.classList.toggle('hw-teacher',allowed);
+    if(btn){btn.hidden=!allowed;btn.classList.toggle('hidden',!allowed);btn.setAttribute('aria-hidden',allowed?'false':'true')}
+    if(!allowed){
+      officeUnlocked=false;
+      var section=document.getElementById('office');
+      if(section){section.classList.add('hidden');section.inert=true}
+      var editor=document.getElementById('editor');if(editor)editor.classList.add('hidden');
+    }else document.getElementById('office').inert=false;
+  }
+  function installOfficeGuards(){
+    var originalShow=window.show;
+    window.show=function(view){if(view==='office'&&!canManageOffice())return;return originalShow.apply(this,arguments)};
+    ['openOffice','renderOffice','openEditor','editQ','saveQ','delQ','clearBank','readEditor','updatePreview','syncEditorType','refreshAnsChoices','importCSV','importJSON','exportJSON'].forEach(function(name){
+      var original=window[name];
+      if(typeof original==='function')window[name]=function(){if(!canManageOffice())return;return original.apply(this,arguments)};
+    });
+    var originalDownload=window.downloadText;
+    window.downloadText=function(){if(!canManageOffice())return;return originalDownload.apply(this,arguments)};
+  }
   function renderButton() {
+    syncOfficeAccess();
     if (!$.btn) return;
     if (authUser) {
       var roleLabel = currentRole === 'teacher' ? '老師' : '學生';
@@ -1861,7 +1983,7 @@ document.addEventListener('DOMContentLoaded',async()=>{
   }
 
   function closeModal() {
-    $.mask.classList.add('hidden');
+    if(window.hwGate.isReady())$.mask.classList.add('hidden');
   }
 
   function setMode(m) {
@@ -1886,6 +2008,7 @@ document.addEventListener('DOMContentLoaded',async()=>{
   }
 
   function submitForm() {
+    if($.submit.disabled)return;
     if (!sb) { setMsg('尚未設定 Supabase：請用文字編輯器打開本檔，搜尋 SUPABASE_URL 並填入專案網址與 anon key', true); return; }
     var email = $.email.value.trim();
     var pwd = $.pwd.value;
@@ -1893,13 +2016,13 @@ document.addEventListener('DOMContentLoaded',async()=>{
       setMsg('請輸入電子郵件，密碼至少 6 個字元。', true);
       return;
     }
+    if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)){setMsg('請輸入有效的電子郵件。',true);return}
     $.submit.disabled = true;
     setMsg('處理中…');
     var job;
     if (mode === 'login') {
       job = sb.auth.signInWithPassword({ email: email, password: pwd }).then(function (res) {
         if (res.error) throw res.error;
-        closeModal();
         return activate(res.data.user);
       });
     } else {
@@ -1907,11 +2030,9 @@ document.addEventListener('DOMContentLoaded',async()=>{
       job = sb.auth.signUp({ email: email, password: pwd, options: { data: { display_name: name } } }).then(function (res) {
         if (res.error) throw res.error;
         if (res.data.session) {
-          closeModal();
           return activate(res.data.user);
         }
-        setMsg('註冊成功！請到信箱點擊確認連結，再回來登入。');
-        setMode('login');
+        setMode('login');setMsg('註冊申請已送出！若信箱尚未註冊，請至信箱確認後再登入；已有帳號請直接登入。');
       });
     }
     job.catch(function (e) {
@@ -1933,21 +2054,25 @@ document.addEventListener('DOMContentLoaded',async()=>{
     });
   }
 
-  function init() {
-    injectUI();
-    if (NOT_CONFIGURED) {
-      setStatus('尚未設定 Supabase（請編輯 hw-auth.js）', true);
-      return;
-    }
-    loadSDK().then(function () {
-      sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+  function init(){
+    injectUI();installOfficeGuards();renderButton();
+    if(NOT_CONFIGURED){setMsg('尚未設定 Supabase，請先填入專案設定。',true);return}
+    loadSDK().then(function(){
+      sb=window.supabase.createClient(SUPABASE_URL,SUPABASE_ANON_KEY);
+      sb.auth.onAuthStateChange(function(event,session){
+        if(event==='SIGNED_OUT'){requireLogin('登入狀態已結束，請重新登入。');return}
+        if(event==='SIGNED_IN'||event==='TOKEN_REFRESHED')setTimeout(function(){if(session&&session.user)activate(session.user)},0);
+      });
+      $.submit.disabled=false;
       return sb.auth.getSession();
-    }).then(function (res) {
-      var s = res && res.data && res.data.session;
-      if (s && s.user) return activate(s.user);
-      renderButton();
-    }).catch(function (e) {
-      setStatus('Supabase 載入失敗：' + (e.message || e), true);
+    }).then(function(res){
+      if(res&&res.error)throw res.error;
+      var session=res&&res.data&&res.data.session;
+      if(session&&session.user)return activate(session.user);
+      renderButton();openModal();setMsg('請登入或建立帳號以開始使用。');
+    }).catch(function(e){
+      window.hwGate.lock();openModal();setMsg('登入服務無法連線，網站尚未解鎖。請確認網路後按「重新連線」。',true);
+      setStatus('登入服務無法連線：'+(e.message||e),true);
     });
   }
 
