@@ -591,7 +591,7 @@ function pickSubj(s){
   renderHome();
 }
 function selectAllSubj(){pickState.subjs=SUBJECTS.map(s=>s.name);renderHome()}
-function setCount(n){pickState.count=n;renderHome()}
+function setCount(n){n=Number(n);if(n!==0&&(!Number.isInteger(n)||n<3||n>20))return;pickState.count=n;renderHome()}
 function toggleType(t){
   const a=pickState.types;
   if(a.includes(t)){if(a.length>1)a.splice(a.indexOf(t),1)}
@@ -618,7 +618,7 @@ function renderHome(){
     const sel=isEx?pickState.subjs.includes(s.name):pickState.subj===s.name;
     return `<div class="card subj ${sel?'on':''}" onclick="pickSubj('${s.name}')"><div class="icon">${ico(s.icon,'ico-lg')}</div><h3>${s.name}</h3><small>可出題 ${n} 題</small>${sel&&isEx?'<div class="small">✔ 已選</div>':''}</div>`;
   }).join('');
-  $('#countBar').innerHTML=`<b>${isEx?'每科題數：':'題數：'}</b>`+[5,10,20,0].map(n=>`<button class="btn ${pickState.count===n?'on':''}" onclick="setCount(${n})">${n?n+' 題':'全部'}</button>`).join('');
+  $('#countBar').innerHTML=`<label for="questionCount" style="margin:0">${isEx?'每科題數：':'題數：'}</label><select id="questionCount" style="width:auto;min-width:120px" onchange="setCount(Number(this.value))">${[...Array.from({length:18},(_,i)=>i+3),0].map(n=>`<option value="${n}" ${pickState.count===n?'selected':''}>${n?n+' 題':'全部'}</option>`).join('')}</select><small class="hint">${isEx?'每科可選 3～20 題或全部':'可選 3～20 題或全部'}；符合條件的題目不足時，使用實際可用題數。</small>`;
   $('#startBtn').innerHTML=isEx?(ico('snitch','ico-sm')+'開始模擬考'):(ico('wand','ico-sm')+'開始施咒作答');
   updateClock(remain());
 }
