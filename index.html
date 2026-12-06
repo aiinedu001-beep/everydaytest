@@ -353,7 +353,7 @@ html:not(.hw-teacher) #office{display:none!important}
       <div id="typeBar" class="toolbar" style="margin-top:10px"></div>
     </div>
     <div id="examOpts"></div>
-    <div id="sourceFilters" class="card source-panel"></div><div id="subjects" class="grid"></div>
+    <p id="hwSharedHome" class="small" role="status"></p><button class="btn small" onclick="hwShared.reload()">☁️ 更新共用題庫</button><div id="sourceFilters" class="card source-panel"></div><div id="subjects" class="grid"></div>
     <div class="card">
       <h3>選科目 ➜ 選題型 ➜ 選題數 ➜ 開始</h3>
       <div id="countBar" class="toolbar"></div>
@@ -402,7 +402,7 @@ html:not(.hw-teacher) #office{display:none!important}
         <select id="defSubj" style="width:auto"></select>
       </div>
       <div class="source-grid"><label>本批匯入預設類別<select id="importCategory" ><option value="">保留既有分類／新題待分類</option><option value="past">歷屆試題</option><option value="practice">其他練習題</option><option value="unclassified">待分類</option></select></label><p class="small">CSV／JSON 內有分類時優先採用；欄位缺省時套用本項。重新匯入舊檔預設保留既有分類。</p></div>
-<div id="offSourceFilters" class="source-panel"></div><div id="offBatch" class="source-panel"></div><div id="offStats"></div>
+<div class="card"><h3>☁️ 共用題庫發布</h3><p id="hwSharedStatus" role="status">正在讀取共用題庫…</p><p class="small">新增、修改、匯入及刪除先儲存為本帳號的本機草稿；請按「發布」才會更新所有學生的題庫。學生的錯題、統計不會一起發布。</p><div class="toolbar"><button class="btn gold" onclick="hwShared.publish()">發布目前題庫給所有學生</button><button class="btn" onclick="hwShared.reload()">重新讀取共用題庫</button><button class="btn" onclick="hwShared.importLegacy()">合併我的舊題庫到草稿</button><button class="btn" onclick="hwShared.backupDraft()">下載草稿備份 JSON</button></div><p class="small">多位老師同時編輯時會檢查版本；版本衝突不會覆蓋他人的更新。重新讀取會放棄目前草稿，請先備份。</p></div><div id="offSourceFilters" class="source-panel"></div><div id="offBatch" class="source-panel"></div><div id="offStats"></div>
       <input type="file" id="csvFile" accept=".csv,text/csv" hidden>
       <input type="file" id="jsonFile" accept=".json,application/json" hidden>
     </div>
@@ -488,7 +488,7 @@ const TEMPLATE=String.raw`科目,題型,單元,題目,選項1,選項2,選項3,�
 `;
 
 /* ===== 資料狀態 ===== */
-let bank=load(KEY_BANK,[]); if(!Array.isArray(bank))bank=[];
+let bank=[]; if(!Array.isArray(bank))bank=[];
 bank=bank.map(normQ);
 let wrongAll=load(KEY_WRONG,{});
 let stats=load(KEY_STATS,null)||migrateStats(load(KEY_STATS_OLD,{}));
@@ -501,7 +501,7 @@ let pickState={mode:'practice',subj:null,subjs:[],count:10,minutes:45,types:['si
 function load(k,d){try{const v=JSON.parse(localStorage.getItem(k));return v??d}catch(e){return d}}
 function persist(){
   try{
-    localStorage.setItem(KEY_BANK,JSON.stringify(bank));
+    localStorage.setItem(KEY_BANK,JSON.stringify(bank));if(window.hwShared)window.hwShared.markDraft();
     localStorage.setItem(KEY_WRONG,JSON.stringify(wrongAll));
     localStorage.setItem(KEY_STATS,JSON.stringify(stats));
     localStorage.setItem(KEY_EXAMS,JSON.stringify(examLog));
@@ -1317,7 +1317,7 @@ function saveQ(){
   if(!persist())return;
   $('#editor').classList.add('hidden');
   renderOffice();
-  alert('已儲存 ✨');
+  alert('已儲存本機草稿 ✨；請發布共用題庫讓學生看到。');
 }
 function editQ(id){openEditor(bank.find(x=>x.id===id))}
 function delQ(id){
@@ -1457,10 +1457,8 @@ function downloadText(name,text,mime){
 /* ===== 初始化 ===== */
 document.addEventListener('hw:authenticated',async()=>{
   document.querySelectorAll('img[data-ico]').forEach(im=>im.src=ICONS[im.dataset.ico]||'');
-  if(!bank.length){
-    try{const r=await fetch('questions.json',{cache:'no-store'});if(r.ok){const d=await r.json();if(Array.isArray(d))bank=d.map(normQ)}}catch(e){}
-  }
-  restoreExam();
+  // Shared bank is loaded during verified login; no silent questions.json fallback.
+ restoreExam();
   $('#stuName').value=localStorage.getItem(KEY_STU)||'';
   $('#stuName').addEventListener('input',e=>localStorage.setItem(KEY_STU,e.target.value.trim()));
   const subjOpts='<option value="">全部科目</option>'+SUBJECTS.map(s=>`<option>${s.name}</option>`).join('');
@@ -1842,7 +1840,7 @@ document.addEventListener('hw:authenticated',async()=>{
 
   /* ===== ② 要雲端同步的 localStorage 鍵（對應原程式的 KEY_* 常數） ===== */
   var SYNC_KEYS = [
-    'hw_bank_v1',     // 題庫 KEY_BANK
+    
     'hw_wrong_v1',    // 錯題本 KEY_WRONG
     'hw_stats_v2',    // 學習統計 KEY_STATS
     'hw_stats_v1',    // 舊版統計 KEY_STATS_OLD
@@ -1864,6 +1862,66 @@ document.addEventListener('hw:authenticated',async()=>{
   var $ = {}, mode = 'login';
   var activating=null,generation=0,initialized=false;
   var OWNER_KEY='hw_local_owner_v2';
+ var sharedRevision=0,sharedWorking=[],sharedDirty=false,sharedBusy=false,legacyBankText='',sharedUser=null;
+ function sharedStatus(text,error){['hwSharedStatus','hwSharedHome'].forEach(function(id){var el=document.getElementById(id);if(el){el.textContent=text;el.style.color=error?'#ffab91':''}})}
+ function draftKey(id){return 'hw_shared_draft_v1_'+id}
+ function legacyKey(id){return 'hw_legacy_bank_v1_'+id}
+ async function loadSharedBank(user,token){
+   sharedUser=user.id;var r=await sb.from('hw_shared_bank').select('questions,revision').eq('id',1).single();
+   if(r.error)throw new Error('共用題庫讀取失敗，請確認 SQL 已執行及網路連線：'+r.error.message);
+   if(token!==generation)throw new Error('登入狀態已變更');
+   if(!Array.isArray(r.data.questions))throw new Error('共用題庫格式錯誤');
+   sharedRevision=Number(r.data.revision);sharedWorking=r.data.questions.map(normQ);sharedDirty=false;
+   if(legacyBankText)rawSetItem.call(localStorage,legacyKey(user.id),legacyBankText);
+   var draft=load(draftKey(user.id),null);
+   if(currentRole==='teacher'&&draft&&draft.dirty&&Array.isArray(draft.questions)){
+     if(Number(draft.revision)===sharedRevision){sharedWorking=draft.questions.map(normQ);sharedDirty=true}
+     else sharedStatus('已載入共用新版本；另有舊版草稿可下載備份。',true);
+   }
+   rawSetItem.call(localStorage,'hw_bank_v1',JSON.stringify(sharedWorking));
+   sharedStatus('共用題庫 v'+sharedRevision+'：'+sharedWorking.length+' 題'+(sharedDirty?'（含本機未發布草稿）':''));
+ }
+ window.hwShared={
+   markDraft:function(){
+     if(!currentUser||currentRole!=='teacher')return;
+     var text=JSON.stringify(bank),old=JSON.stringify(sharedWorking);if(text===old)return;
+     sharedWorking=bank.map(normQ);sharedDirty=true;
+     rawSetItem.call(localStorage,draftKey(currentUser.id),JSON.stringify({revision:sharedRevision,dirty:true,questions:sharedWorking}));
+     sharedStatus('本機草稿 '+bank.length+' 題，尚未發布；學生仍使用已發布版本 v'+sharedRevision);
+   },
+   publish:async function(){
+     if(!canManageOffice()||sharedBusy)return;
+     if(!confirm('發布目前 '+bank.length+' 題到共用題庫？這會取代目前已發布版本；學生個人紀錄不變。'))return;
+     var owner=currentUser.id,token=generation,snapshot=bank.map(normQ);sharedBusy=true;
+     sharedStatus('發布中，請勿關閉頁面…');
+     try{
+       var r=await sb.rpc('hw_publish_bank',{p_questions:snapshot,p_expected_revision:sharedRevision});if(r.error)throw r.error;
+       if(token!==generation||!currentUser||currentUser.id!==owner)return;
+       sharedRevision=Number(r.data);sharedWorking=bank.map(normQ);sharedDirty=JSON.stringify(bank)!==JSON.stringify(snapshot);
+       rawSetItem.call(localStorage,draftKey(owner),JSON.stringify({revision:sharedRevision,dirty:sharedDirty,questions:bank}));
+       sharedStatus('發布成功 v'+sharedRevision+'，共 '+snapshot.length+' 題。'+(sharedDirty?'目前另有未發布修改。':'學生可重新整理或按更新共用題庫。'));
+     }catch(e){sharedStatus('發布失敗，草稿保留：'+(e.message||e)+'。若為版本衝突，請備份草稿後重新讀取再合併。',true)}finally{sharedBusy=false}
+   },
+   reload:async function(){
+     if(!currentUser||sharedBusy)return;
+     if(typeof exam!=='undefined'&&exam&&!exam.submitted){alert('模擬考進行中，請先完成或放棄，以免題目版本改變。');return}
+     if(typeof quiz!=='undefined'&&quiz&&document.getElementById('quiz')&&!document.getElementById('quiz').classList.contains('hidden')){alert('請先結束本次練習，再更新題庫。');return}
+     if(sharedDirty&&!confirm('重新讀取會放棄本機未發布修改，確定嗎？請先下載草稿備份。'))return;
+     var key=draftKey(currentUser.id),old=localStorage.getItem(key),user=currentUser,token=generation;sharedBusy=true;
+     try{rawRemoveItem.call(localStorage,key);await loadSharedBank(user,token);bank=sharedWorking.map(normQ);show('home')}
+     catch(e){if(old)rawSetItem.call(localStorage,key,old);sharedStatus('更新失敗：'+(e.message||e),true)}finally{sharedBusy=false}
+   },
+   importLegacy:function(){
+     if(!canManageOffice())return;
+     var list=load(legacyKey(currentUser.id),[]);if(!Array.isArray(list)||!list.length){alert('未找到本帳號舊雲端題庫。可使用原網站匯出的 JSON／CSV 匯入。');return}
+     var ids=new Set(bank.map(function(q){return q.id})),add=list.map(normQ).filter(function(q){if(ids.has(q.id))return false;ids.add(q.id);return !validateQ(q)});
+     if(!confirm('舊題庫 '+list.length+' 題，可合併 '+add.length+' 題；同 ID 題目保留共用現有內容，不覆蓋。確定？'))return;
+     bank.push.apply(bank,add);persist();renderOffice();
+   },
+   backupDraft:function(){if(!canManageOffice())return;var d=load(draftKey(currentUser.id),null);downloadText('共用題庫草稿備份.json',JSON.stringify(d&&Array.isArray(d.questions)?d.questions:bank,null,2),'application/json')}
+ };
+ window.addEventListener('beforeunload',function(e){if(sharedDirty||sharedBusy){e.preventDefault();e.returnValue=''}});
+
 
   /* ===== ③ 攔截 localStorage 寫入：原程式每次存檔，自動排入雲端上傳佇列 ===== */
   Storage.prototype.setItem = function (key, value) {
@@ -1901,35 +1959,34 @@ document.addEventListener('hw:authenticated',async()=>{
 
   /* ===== ④ 登入後：雲端有資料→以雲端為準寫回本機；雲端沒有→把本機資料上傳 ===== */
   function syncFromCloud(user,token){
-    return sb.from(TABLE).select('data_key,data_text').eq('user_id',user.id).then(function(res){
+    legacyBankText='';if(localStorage.getItem(OWNER_KEY)===user.id){var previousBank=localStorage.getItem('hw_bank_v1');if(previousBank&&!localStorage.getItem(legacyKey(user.id)))rawSetItem.call(localStorage,legacyKey(user.id),previousBank)}return sb.from(TABLE).select('data_key,data_text').eq('user_id',user.id).then(function(res){
       if(res.error)throw res.error;
       if(token!==generation)throw new Error('登入狀態已變更');
       var owner=localStorage.getItem(OWNER_KEY),cloud={};
-      (res.data||[]).forEach(function(r){if(SYNC_KEYS.indexOf(r.data_key)!==-1)cloud[r.data_key]=r.data_text});
+      (res.data||[]).forEach(function(r){if(SYNC_KEYS.indexOf(r.data_key)!==-1)cloud[r.data_key]=r.data_text;else if(r.data_key==='hw_bank_v1')legacyBankText=r.data_text});
       if(owner!==user.id){
         var backup={};SYNC_KEYS.concat(['hw_exam_active_v1']).forEach(function(k){var v=localStorage.getItem(k);if(v!==null)backup[k]=v});
         if(Object.keys(backup).length)rawSetItem.call(localStorage,'hw_previous_local_backup_v2',JSON.stringify({owner:owner,data:backup}));
-        SYNC_KEYS.concat(['hw_exam_active_v1']).forEach(function(k){rawRemoveItem.call(localStorage,k)});
+        SYNC_KEYS.concat(['hw_exam_active_v1','hw_bank_v1']).forEach(function(k){rawRemoveItem.call(localStorage,k)});
       }
       SYNC_KEYS.forEach(function(k){if(cloud[k]!==undefined)rawSetItem.call(localStorage,k,cloud[k])});
       rawSetItem.call(localStorage,OWNER_KEY,user.id);
     });
   }
   function loadProfile(user){
-    return sb.from('profiles').select('role,display_name').eq('id',user.id).maybeSingle().then(function(res){
-      if(res.error)throw res.error;var d=res.data||{};currentRole=d.role==='teacher'?'teacher':'student';currentName=d.display_name||(user.email||'').split('@')[0];
-    });
-  }
-  function refreshAppState(){
+    return Promise.all([sb.rpc('hw_is_teacher'),sb.from('profiles').select('display_name').eq('id',user.id).maybeSingle()]).then(function(results){
+ if(results[0].error)throw new Error('共用題庫權限尚未設定：'+results[0].error.message);
+ currentRole=results[0].data===true?'teacher':'student';var d=results[1].data||{};currentName=d.display_name||(user.email||'').split('@')[0];});}
+ function refreshAppState(){
  sourcePick={category:'',examName:'',examYear:'',paperName:'',unit:''};sourceOffice={...sourcePick};sourceSelected.clear();
-    document.getElementById('importCategory').value='';document.getElementById('offBatch').replaceChildren();document.getElementById('nbCategory').value='';bank=load(KEY_BANK,[]);if(!Array.isArray(bank))bank=[];bank=bank.map(normQ);
+    document.getElementById('importCategory').value='';document.getElementById('offBatch').replaceChildren();document.getElementById('nbCategory').value='';bank=sharedWorking.map(normQ);if(!Array.isArray(bank))bank=[];bank=bank.map(normQ);
     wrongAll=load(KEY_WRONG,{});stats=load(KEY_STATS,null)||migrateStats(load(KEY_STATS_OLD,{}));examLog=load(KEY_EXAMS,{});
     quiz=null;exam=null;lastResult=null;activeCtx=null;officeUnlocked=false;
     if(initialized){document.getElementById('stuName').value=localStorage.getItem(KEY_STU)||'';restoreExam();show('home')}
     else{initialized=true;document.dispatchEvent(new Event('hw:authenticated'))}
   }
   function requireLogin(message){
-    generation++;activating=null;currentUser=null;authUser=null;currentRole='student';currentName='';pending={};clearTimeout(pushTimer);
+    sharedWorking=[];sharedDirty=false;legacyBankText='';sharedUser=null;sharedStatus('尚未登入');generation++;activating=null;currentUser=null;authUser=null;currentRole='student';currentName='';pending={};clearTimeout(pushTimer);
     window.hwGate.lock();renderButton();openModal();if(message)setMsg(message,true);setStatus('請先登入');
   }
   function activate(user){
@@ -1941,7 +1998,7 @@ document.addEventListener('hw:authenticated',async()=>{
       if(res.error)throw res.error;
       if(!res.data||!res.data.user||res.data.user.id!==user.id)throw new Error('登入驗證失敗，請重新登入');
       return loadProfile(user);
-    }).then(function(){return syncFromCloud(user,token)}).then(function(){
+    }).then(function(){return syncFromCloud(user,token).then(function(){return loadSharedBank(user,token)})}).then(function(){
       if(token!==generation)return;
       currentUser=user;window.hwGate.unlock();refreshAppState();closeModal();renderButton();setStatus('已登入，紀錄自動同步 ✔');if(window.hwWelcome)window.hwWelcome.show(currentName,currentRole);
     }).catch(function(e){
@@ -1953,7 +2010,7 @@ document.addEventListener('hw:authenticated',async()=>{
     $.btn.disabled=true;
     return flushPending().then(function(){return sb.auth.signOut()}).then(function(res){
       if(res&&res.error)throw res.error;
-      SYNC_KEYS.concat(['hw_exam_active_v1',OWNER_KEY]).forEach(function(k){rawRemoveItem.call(localStorage,k)});
+      SYNC_KEYS.concat(['hw_exam_active_v1','hw_bank_v1',OWNER_KEY]).forEach(function(k){rawRemoveItem.call(localStorage,k)});
       requireLogin('已登出，請登入後繼續使用。');
     }).catch(function(e){setStatus('登出未完成，請確認同步後重試：'+(e.message||e),true)}).finally(function(){$.btn.disabled=false});
   }
