@@ -322,7 +322,7 @@ html:not(.hw-teacher) #office{display:none!important}
  .hwa-box{max-height:none!important}
  .hw-house-banners{display:none}
 }
-</style></head>
+</style><style id="hw-source-styles">.source-panel{margin:12px 0}.source-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(155px,1fr));gap:10px;margin:12px 0}.source-grid label{min-width:0}.source-grid input,.source-grid select{width:100%}.source-sub{display:block;font-size:.78rem;opacity:.8}.source-badges{display:flex;flex-wrap:wrap;gap:4px;margin:7px 0}.source-badges .chip{font-size:.76rem}.source-check{display:inline-flex;gap:8px;align-items:center}.source-check input{width:20px;height:20px}.source-row-check{accent-color:#c9a24d}@media(max-width:760px){.source-grid{grid-template-columns:minmax(0,1fr)}#sourceFilters>.toolbar>.btn{flex:1 1 130px}.source-badges .chip{max-width:100%;overflow-wrap:anywhere}}</style></head>
 <body><div id="hwBootGate" role="status"><h2>霍格華茲題庫學院</h2><p>正在準備登入畫面…</p><noscript>請啟用 JavaScript 才能登入使用。</noscript></div>
 <header>
   <div class="brand"><img class="ico-md" data-ico="castle" alt="霍格華茲城堡"><div><h1>霍格華茲題庫學院</h1><small>「Mischief Managed」— 答錯的題目會自動收進錯題本</small></div></div>
@@ -353,7 +353,7 @@ html:not(.hw-teacher) #office{display:none!important}
       <div id="typeBar" class="toolbar" style="margin-top:10px"></div>
     </div>
     <div id="examOpts"></div>
-    <div id="subjects" class="grid"></div>
+    <div id="sourceFilters" class="card source-panel"></div><div id="subjects" class="grid"></div>
     <div class="card">
       <h3>選科目 ➜ 選題型 ➜ 選題數 ➜ 開始</h3>
       <div id="countBar" class="toolbar"></div>
@@ -375,7 +375,7 @@ html:not(.hw-teacher) #office{display:none!important}
         <h2><img class="ico-md" data-ico="pensieve" alt=""><span id="nbName"></span> 的錯題本</h2>
         <div class="toolbar">
           <select id="nbSubj" onchange="renderNotebook()" style="width:auto"></select>
-          <select id="nbType" onchange="renderNotebook()" style="width:auto"></select>
+          <select id="nbCategory" onchange="renderNotebook()"><option value="">全部類別</option><option value="past">歷屆試題</option><option value="practice">其他練習題</option><option value="unclassified">待分類</option></select><select id="nbType" onchange="renderNotebook()" style="width:auto"></select>
           <button class="btn gold" id="nbPractice" onclick="practiceWrong()">🔁 練習錯題</button>
         </div>
       </div>
@@ -391,8 +391,8 @@ html:not(.hw-teacher) #office{display:none!important}
         <div class="toolbar">
           <button class="btn gold btn-ico" onclick="openEditor()"><img class="ico-xs" data-ico="wand" alt="">新增題目</button>
           <button class="btn" onclick="$('#csvFile').click()">📥 匯入 CSV</button>
-          <button class="btn" onclick="downloadText('題庫範本.csv',TEMPLATE,'text/csv')">📄 下載 CSV 範本</button>
-          <button class="btn" onclick="exportJSON()">💾 匯出題庫 JSON</button>
+          <button class="btn" onclick="downloadCategoryTemplate()">📄 下載 CSV 範本</button>
+          <button class="btn" onclick="exportCategoryCSV()">📄 匯出題庫 CSV</button><button class="btn" onclick="exportJSON()">💾 匯出題庫 JSON</button>
           <button class="btn" onclick="$('#jsonFile').click()">📂 匯入 JSON</button>
           <button class="btn danger" onclick="clearBank()">🔥 清空題庫</button>
         </div>
@@ -401,7 +401,8 @@ html:not(.hw-teacher) #office{display:none!important}
         <span class="small">匯入時若 CSV 沒有「科目」欄，使用：</span>
         <select id="defSubj" style="width:auto"></select>
       </div>
-      <div id="offStats"></div>
+      <div class="source-grid"><label>本批匯入預設類別<select id="importCategory" ><option value="">保留既有分類／新題待分類</option><option value="past">歷屆試題</option><option value="practice">其他練習題</option><option value="unclassified">待分類</option></select></label><p class="small">CSV／JSON 內有分類時優先採用；欄位缺省時套用本項。重新匯入舊檔預設保留既有分類。</p></div>
+<div id="offSourceFilters" class="source-panel"></div><div id="offBatch" class="source-panel"></div><div id="offStats"></div>
       <input type="file" id="csvFile" accept=".csv,text/csv" hidden>
       <input type="file" id="jsonFile" accept=".json,application/json" hidden>
     </div>
@@ -409,7 +410,12 @@ html:not(.hw-teacher) #office{display:none!important}
     <div id="editor" class="card hidden">
       <h2 id="editorTitle"></h2>
       <div class="form-grid">
-        <div><label>科目</label><select id="eSubject"></select></div>
+        <div><label>題庫類別</label><select id="eCategory" ><option value="">請選擇（未選列為待分類）</option><option value="past">歷屆試題</option><option value="practice">其他練習題</option><option value="unclassified">待分類</option></select></div>
+<div><label>考試名稱（選填）</label><input id="eExamName" placeholder="例如：學測"></div>
+<div><label>年度（選填，請寫明年度或學年度）</label><input id="eExamYear" placeholder="例如：114 學年度"></div>
+<div><label>試卷名稱（選填）</label><input id="ePaperName" placeholder="例如：數學 A"></div>
+<div><label>原題號（選填）</label><input id="eOriginalNo" placeholder="例如：8"></div>
+<div><label>科目</label><select id="eSubject"></select></div>
         <div><label>題型</label>
           <select id="eType" onchange="syncEditorType()">
             <option value="single">單選題</option>
@@ -548,6 +554,49 @@ function inferType(opts,ans){
   if(d&&[...d].every(c=>keys.includes(c)))return d.length>1?'multi':'single';
   return 'fill';
 }
+
+var sourcePick={category:'',examName:'',examYear:'',paperName:'',unit:''};
+var sourceOffice={category:'',examName:'',examYear:'',paperName:'',unit:''};
+var sourceSelected=new Set();
+function categoryOf(value){return ({past:'past','歷屆試題':'past',practice:'practice','其他練習題':'practice','練習題':'practice',unclassified:'unclassified','待分類':'unclassified'})[String(value||'').trim()]||'unclassified'}
+function categoryLabel(value){return {past:'歷屆試題',practice:'其他練習題',unclassified:'待分類'}[categoryOf(value)]}
+function sourceMeta(q){return {category:categoryOf(q.category),examName:String(q.examName||'').trim(),examYear:String(q.examYear||'').trim(),paperName:String(q.paperName||'').trim(),originalNo:String(q.originalNo||'').trim()}}
+function importSourceMeta(raw,old){
+ const base=sourceMeta(old||{}),def=document.getElementById('importCategory')?.value||'';
+ if(raw.category)base.category=categoryOf(raw.category);else if(def)base.category=categoryOf(def);
+ ['examName','examYear','paperName','originalNo'].forEach(k=>{if(raw[k]!==undefined)base[k]=String(raw[k]??'').trim()});return base;
+}
+function sourceMatch(q,f){return (!f.category||categoryOf(q.category)===f.category)&&['examName','examYear','paperName','unit'].every(k=>!f[k]||String(q[k]||'')===f[k])}
+function sourceBadge(q){const m=sourceMeta(q);return '<div class="source-badges"><span class="chip">'+esc(categoryLabel(m.category))+'</span>'+[m.examYear,m.examName,m.paperName,m.originalNo?'第 '+m.originalNo+' 題':''].filter(Boolean).map(t=>'<span class="chip">'+esc(t)+'</span>').join('')+'</div>'}
+function sourceFilterText(f){if(!f)return '來源：舊紀錄未記錄篩選條件';return '來源：'+[f.category?categoryLabel(f.category):'全部題目',f.examName,f.examYear,f.paperName,f.unit].filter(Boolean).join('・')}
+function sourceOptions(key,f){return [...new Set(bank.filter(q=>(!f.category||categoryOf(q.category)===f.category)&&['examName','examYear','paperName','unit'].every(k=>k===key||!f[k]||String(q[k]||'')===f[k])).map(q=>String(q[key]||'')).filter(Boolean))].sort((a,b)=>b.localeCompare(a,'zh-Hant',{numeric:true}))}
+function sourceSelect(key,label,f,target){return '<label>'+label+'<select aria-label="'+label+'" onchange="setSourceFilter(\''+target+'\',\''+key+'\',this.value)"><option value="">全部</option>'+sourceOptions(key,f).map(v=>'<option value="'+esc(v)+'" '+(f[key]===v?'selected':'')+'>'+esc(v)+'</option>').join('')+'</select></label>'}
+function sourceCategorySelect(f,target){return '<label>題庫類別<select aria-label="題庫類別" onchange="setSourceFilter(\''+target+'\',\'category\',this.value)">'+[['','全部題目'],['past','歷屆試題'],['practice','其他練習題'],['unclassified','待分類']].map(([v,t])=>'<option value="'+v+'" '+(v===f.category?'selected':'')+'>'+t+'</option>').join('')+'</select></label>'}
+function sourceFilterFields(f,target){return '<div class="source-grid">'+sourceCategorySelect(f,target)+(f.category==='past'||target==='office'?sourceSelect('examName','考試名稱',f,target)+sourceSelect('examYear','年度／學年度',f,target)+sourceSelect('paperName','試卷名稱',f,target):'')+sourceSelect('unit','單元',f,target)+'</div>'}
+function setSourceFilter(target,key,value){const f=target==='office'?sourceOffice:sourcePick;f[key]=value;if(key==='category')Object.assign(f,{examName:'',examYear:'',paperName:'',unit:''});else ['examName','examYear','paperName','unit'].forEach(k=>{if(k!==key&&f[k]&&!sourceOptions(k,f).includes(f[k]))f[k]=''});if(target==='office')renderOffice();else renderHome()}
+function renderSourceFilters(){const el=document.getElementById('sourceFilters');if(!el)return;el.innerHTML='<h3>📚 學院藏書・題庫來源</h3><div class="toolbar">'+[['','📚 學院全藏','全部題目'],['past','🏛️ 歷代巫師試煉','歷屆試題'],['practice','🪄 日常施咒訓練','其他練習題']].map(([v,title,sub])=>'<button class="btn '+(sourcePick.category===v?'on':'')+'" onclick="setSourceFilter(\'home\',\'category\',\''+v+'\')">'+title+'<small class="source-sub">'+sub+'</small></button>').join('')+'</div>'+sourceFilterFields(sourcePick,'home')+'<p class="small">符合來源條件 '+bank.filter(q=>sourceMatch(q,sourcePick)).length+' 題；各科可出題數會再套用科目與題型。舊題維持原 ID，先列為待分類；歷屆題仍採原本隨機抽題規則。</p>'}
+function officeVisible(){const subj=document.getElementById('offFilter').value;return bank.filter(q=>(!subj||q.subject===subj)&&sourceMatch(q,sourceOffice))}
+function renderSourceOffice(){
+ document.getElementById('offSourceFilters').innerHTML='<h3>題庫篩選</h3>'+sourceFilterFields(sourceOffice,'office')+'<p class="small">目前篩選 '+officeVisible().length+' 題／題庫共 '+bank.length+' 題</p>';
+ if(!document.getElementById('batchCategory'))document.getElementById('offBatch').innerHTML='<h3>批次分類</h3><div class="toolbar"><button class="btn small" onclick="selectSourceVisible(true)">全選目前篩選</button><button class="btn small" onclick="selectSourceVisible(false)">取消全部選取</button><span id="sourceSelectedCount"></span></div><div class="source-grid"><label>類別<select id="batchCategory"><option value="">不變更</option><option value="past">歷屆試題</option><option value="practice">其他練習題</option><option value="unclassified">待分類</option></select></label><label>考試名稱<input id="batchExamName" placeholder="留空不變更"></label><label>年度／學年度<input id="batchExamYear" placeholder="留空不變更"></label><label>試卷名稱<input id="batchPaperName" placeholder="留空不變更"></label></div><button class="btn gold" onclick="applySourceBatch()">套用到已選題目</button><p class="small">會套用到跨篩選保留的全部選取題目；留空欄位不覆蓋原值。需要清空欄位請使用單題編輯。</p>';
+ sourceSelected.forEach(id=>{if(!bank.some(q=>q.id===id))sourceSelected.delete(id)});updateSourceSelected();
+}
+function updateSourceSelected(){const el=document.getElementById('sourceSelectedCount');if(el)el.textContent='已選 '+sourceSelected.size+' 題'}
+function toggleSourceRow(index,checked){const q=bank[index];if(!q)return;if(checked)sourceSelected.add(q.id);else sourceSelected.delete(q.id);updateSourceSelected()}
+function selectSourceVisible(on){if(on)officeVisible().forEach(q=>sourceSelected.add(q.id));else sourceSelected.clear();renderOffice()}
+function applySourceBatch(){
+ const ids=new Set(sourceSelected);if(!ids.size){alert('請先勾選題目');return}
+ const patch={},cat=document.getElementById('batchCategory').value;if(cat)patch.category=cat;
+ [['examName','batchExamName'],['examYear','batchExamYear'],['paperName','batchPaperName']].forEach(([k,id])=>{const v=document.getElementById(id).value.trim();if(v)patch[k]=v});
+ if(!Object.keys(patch).length){alert('請選擇要變更的分類或填寫欄位');return}
+ if(!confirm('確定更新已選 '+ids.size+' 題的分類資料？題目 ID 與作答紀錄不變。'))return;
+ const old=bank;bank=bank.map(q=>ids.has(q.id)?{...q,...patch}:q);if(!persist()){bank=old;return}sourceSelected.clear();renderOffice();alert('已完成批次更新');
+}
+function categoryCSV(){const fields=['題目ID','科目','題型','單元','題目','選項1','選項2','選項3','選項4','選項5','答案','解析','詳解題目出處','圖片','題庫類別','考試名稱','年度','試卷名稱','原題號'];const rows=bank.map(q=>[q.id,q.subject,TYPES[q.type],q.unit,q.question,...OPT_KEYS.map(k=>q.options[k]||''),q.answer,q.explanation,q.source,q.image,categoryLabel(q.category),q.examName,q.examYear,q.paperName,q.originalNo]);return '\uFEFF'+[fields,...rows].map(r=>r.map(v=>'"'+String(v??'').replace(/"/g,'""')+'"').join(',')).join('\r\n')}
+function exportCategoryCSV(){downloadText('分類題庫.csv',categoryCSV(),'text/csv;charset=utf-8')}
+function downloadCategoryTemplate(){const headers=['題目ID','科目','題型','單元','題目','選項1','選項2','選項3','選項4','選項5','答案','解析','詳解題目出處','圖片','題庫類別','考試名稱','年度','試卷名稱','原題號'];const example=['','數學','單選','四則運算','1+1=?','2','3','','','','1','1+1=2','示範題，非真實歷屆題','','其他練習題','','','',''];downloadText('分類題庫範本.csv','\uFEFF'+[headers,example].map(r=>r.map(v=>'"'+v.replace(/"/g,'""')+'"').join(',')).join('\r\n'),'text/csv;charset=utf-8')}
+function sourceStatsHTML(st){const rows=['past','practice','unclassified'].map(k=>{const e=st.source?.[k]||{n:0,r:0};return '<tr><td>'+categoryLabel(k)+'</td><td>'+e.n+'</td><td>'+e.r+'</td><td>'+(e.n?Math.round(e.r/e.n*100)+'%':'—')+'</td></tr>'}).join('');return '<div class="card"><h3>題庫來源作答統計</h3><p class="small">只累計本版啟用後的作答，以作答當時分類計算；舊的各科／題型累計完整保留，不回推來源。</p><table class="tbl"><tr><th>來源</th><th>作答</th><th>答對</th><th>正確率</th></tr>'+rows+'</table></div>'}
+
 function normQ(q){
   const o={...q};
   const opts={};
@@ -564,8 +613,7 @@ function normQ(q){
   o.subject=q.subject||'';
   o.question=String(q.question||'');
   o.id=q.id||hid(o.subject+'|'+o.question);
-  o.unit=q.unit||''; o.explanation=q.explanation||''; o.source=q.source||''; o.image=q.image||'';
-  return o;
+  o.unit=q.unit||''; o.explanation=q.explanation||''; o.source=q.source||''; o.image=q.image||'';Object.assign(o,sourceMeta(q));return o;
 }
 // 填充題：數值解析（支援整數、小數、分數、負號、LaTeX \frac）
 function fracNorm(s){
@@ -673,7 +721,7 @@ function toggleType(t){
   renderHome();
 }
 function renderHome(){
-  const isEx=pickState.mode==='exam', T=pickState.types;
+  renderSourceFilters();const isEx=pickState.mode==='exam',T=pickState.types;
   $('#banner').innerHTML=(exam&&!exam.submitted)
     ?`<div class="card banner"><div>${ico('snitch','ico-sm')}你有一場進行中的模擬考（${exam.subjects.map(esc).join('・')}）</div><div class="toolbar"><span>剩餘時間 <span class="clock">--:--</span></span><button class="btn gold" onclick="show('exam')">繼續作答 ➜</button></div></div>`
     :'';
@@ -688,9 +736,9 @@ function renderHome(){
       <p class="small">模擬考規則：可單科或多科一起考；每科依「每科題數」與所選題型隨機抽題；全程倒數計時；作答中不顯示對錯，交卷後才看到解析與統計；時間到會自動交卷。多選題需全對才給分，填充題採數值等值判斷。</p>
     </div>`:'';
   $('#subjects').innerHTML=SUBJECTS.map(s=>{
-    const n=bank.filter(q=>q.subject===s.name&&T.includes(q.type)).length;
+    const n=bank.filter(q=>q.subject===s.name&&T.includes(q.type)&&sourceMatch(q,sourcePick)).length;
     const sel=isEx?pickState.subjs.includes(s.name):pickState.subj===s.name;
-    return `<div class="card subj ${sel?'on':''}" onclick="pickSubj('${s.name}')"><div class="icon">${ico(s.icon,'ico-lg')}</div><h3 class="hw-subject-title">${esc(s.magic||s.name)}</h3><div class="hw-subject-note">對應科目：${esc(s.name)}</div><small>可出題 ${n} 題</small>${sel&&isEx?'<div class="small">✔ 已選</div>':''}</div>`;
+    return `<div class="card subj ${sel?'on':''}" onclick="pickSubj('${s.name}')"><div class="icon">${ico(s.icon,'ico-lg')}</div><h3 class="hw-subject-title">${esc(s.magic||s.name)}</h3><div class="hw-subject-note">科目：${esc(s.name)}</div><small>可出題 ${n} 題</small>${sel&&isEx?'<div class="small">✔ 已選</div>':''}</div>`;
   }).join('');
   $('#countBar').innerHTML=`<label for="questionCount" style="margin:0">${isEx?'每科題數：':'題數：'}</label><select id="questionCount" style="width:auto;min-width:120px" onchange="setCount(Number(this.value))">${[...Array.from({length:18},(_,i)=>i+3),0].map(n=>`<option value="${n}" ${pickState.count===n?'selected':''}>${n?n+' 題':'全部'}</option>`).join('')}</select><small class="hint">${isEx?'每科可選 3～20 題或全部':'可選 3～20 題或全部'}；符合條件的題目不足時，使用實際可用題數。</small>`;
   $('#startBtn').innerHTML=isEx?(ico('snitch','ico-sm')+'開始模擬考'):(ico('wand','ico-sm')+'開始施咒作答');
@@ -767,11 +815,11 @@ function startQuiz(subject,count,fromWrong,types){
   let pool;
   if(fromWrong){
     const w=wrongMap();
-    pool=bank.filter(q=>q.subject===subject&&types.includes(q.type)&&w[q.id]&&!w[q.id].mastered);
+    pool=bank.filter(q=>q.subject===subject&&types.includes(q.type)&&sourceMatch(q,{category:document.getElementById('nbCategory').value})&&w[q.id]&&!w[q.id].mastered);
     if(!pool.length){alert('沒有符合條件的未訂正錯題，太厲害了！✨');return}
   }else{
-    pool=bank.filter(q=>q.subject===subject&&types.includes(q.type));
-    if(!pool.length){alert('這個科目在所選題型下沒有題目，請校長先匯入題庫或調整題型。');return}
+    pool=bank.filter(q=>q.subject===subject&&types.includes(q.type)&&sourceMatch(q,sourcePick));
+    if(!pool.length){alert('這個科目在所選題型下沒有題目，請調整來源、年度、單元或題型條件，或請老師匯入題庫。');return}
   }
   pool=shuffle(pool.slice());
   if(count>0)pool=pool.slice(0,count);
@@ -785,7 +833,7 @@ function renderQ(){
   $('#quiz').innerHTML=`<div class="card">
     <div class="qhead"><span><span class="typeTag">${TYPES[q.type]}</span>${esc(s.subject)}　第 ${s.i+1} / ${s.list.length} 題${s.fromWrong?'（錯題重練）':''}</span><span>✨ 答對 ${s.right}</span></div>
     <div class="bar"><i style="width:${s.i/s.list.length*100}%"></i></div>
-    <div class="qtext">${esc(q.question)}</div>
+    ${sourceBadge(q)}<div class="qtext">${esc(q.question)}</div>
     ${q.image?`<img class="qimg" src="${esc(q.image)}" alt="示意圖">`:''}
     ${done?'':hintHTML(q.type)}
     <div class="opts">${answerArea(q,s.sel,done?null:'quiz')}</div>
@@ -831,7 +879,7 @@ function recordAnswer(q,ok){
   }
   const st=statsOf(currentName());
   bump(st.subj,q.subject,ok);
-  bump(st.type,q.type,ok);
+  bump(st.type,q.type,ok);st.source=st.source||{};bump(st.source,categoryOf(q.category),ok);
 }
 function next(){
   quiz.i++;quiz.sel='';quiz.answered=false;
@@ -893,16 +941,15 @@ function startExam(){
   if(!subs.length){alert('請至少選擇一個科目');return}
   let list=[];const empty=[];
   subs.forEach(sn=>{
-    let p=shuffle(bank.filter(q=>q.subject===sn&&pickState.types.includes(q.type)));
+    let p=shuffle(bank.filter(q=>q.subject===sn&&pickState.types.includes(q.type)&&sourceMatch(q,sourcePick)));
     if(!p.length){empty.push(sn);return}
     if(pickState.count>0)p=p.slice(0,pickState.count);
     list.push(...p);
   });
-  if(!list.length){alert('所選科目在所選題型下都沒有題目，請校長先匯入題庫或調整題型。');return}
+  if(!list.length){alert('所選科目在所選題型下都沒有題目，請調整來源、年度、單元或題型條件，或請老師匯入題庫。');return}
   if(empty.length&&!confirm(`${empty.join('、')} 在所選題型下沒有題目，將略過這些科目。要繼續嗎？`))return;
   exam={
-    id:'e'+Date.now().toString(36),
-    subjects:subs.filter(s=>!empty.includes(s)),
+    sourceFilter:{...sourcePick},id:'e'+Date.now().toString(36),subjects:subs.filter(s=>!empty.includes(s)),
     ids:list.map(q=>q.id),list,
     ans:{},flag:{},time:{},cur:0,
     limit:pickState.minutes*60,
@@ -930,7 +977,7 @@ function renderExam(){
   </div>
   <div class="card">
     <div class="qhead"><span><span class="typeTag">${TYPES[q.type]}</span>${esc(q.subject)}　第 ${e.cur+1} / ${n} 題</span><span>${e.flag[e.cur]?'🚩 已標記待確認':''}</span></div>
-    <div class="qtext">${esc(q.question)}</div>
+    ${sourceBadge(q)}<div class="qtext">${esc(q.question)}</div>
     ${q.image?`<img class="qimg" src="${esc(q.image)}" alt="示意圖">`:''}
     ${hintHTML(q.type)}
     <div class="opts">${answerArea(q,sel,'exam')}</div>
@@ -980,14 +1027,13 @@ function submitExam(auto){
       id:q.id,subject:q.subject,type:q.type,sel,answered:g.answered,ok:g.ok,
       sec:Math.round(exam.time[i]||0),
       flag:!!exam.flag[i],
-      q:{question:q.question,options:q.options,answer:q.answer,type:q.type,unit:q.unit||'',
+      q:{...sourceMeta(q),question:q.question,options:q.options,answer:q.answer,type:q.type,unit:q.unit||'',
          explanation:q.explanation||'',source:q.source||'',
          image:(q.image&&!String(q.image).startsWith('data:'))?q.image:''}
     };
   });
   const rec={
-    id:exam.id,
-    date:new Date().toLocaleString('zh-TW',{timeZone:'Asia/Taipei'}),
+    sourceFilter:exam.sourceFilter?{...exam.sourceFilter}:null,id:exam.id,date:new Date().toLocaleString('zh-TW',{timeZone:'Asia/Taipei'}),
     subjects:exam.subjects,
     total:items.length,
     score:items.filter(x=>x.ok).length,
@@ -1028,7 +1074,7 @@ function renderResult(r){
   const typeRows=Object.keys(TYPES).map(t=>rowStat(TYPES[t]+'題',V.filter(v=>v.type===t))).filter(x=>x.n>0);
   $('#result').innerHTML=`
   <div class="card center">
-    <h2>${ico('snitch','ico-md')}模擬考結果</h2>
+    <h2>${ico('snitch','ico-md')}模擬考結果</h2><p class="small">${esc(sourceFilterText(r.sourceFilter))}</p>
     <div class="big">${r.score} / ${r.total}</div>
     <p>正確率 <b>${pct}%</b>　${medalFor(pct)}</p>
     <p class="small">用時 ${fmt(r.used)} ／ 限時 ${fmt(r.limit)}${r.auto?'（時間到，系統自動交卷）':''}　・${esc(r.date)}</p>
@@ -1067,7 +1113,7 @@ function renderRev(){
     const cls=!v.answered?'':(v.ok?'ok':'bad');
     return `<div class="rev ${cls}">
       <div class="qhead"><span>第 ${i+1} 題　<span class="typeTag">${TYPES[q.type]}</span>[${esc(v.subject)}]　作答時間 ${v.sec} 秒${v.flag?' 🚩':''}</span><span>${st}</span></div>
-      <div class="qtext">${esc(q.question)}</div>
+      ${sourceBadge(q)}<div class="qtext">${esc(q.question)}</div>
       ${img?`<img class="qimg" src="${esc(img)}" alt="示意圖">`:''}
       <div>${answerArea(q,v.sel,null)}</div>
       <div class="pw small" style="margin-top:6px">正確答案：${correctHTML(q)}</div>
@@ -1124,10 +1170,9 @@ function renderStats(){
     <h3>模擬考歷史紀錄</h3>
     ${logs.length?`<table class="tbl">
       <tr><th>日期</th><th>科目</th><th>分數</th><th>正確率</th><th>用時</th><th></th></tr>
-      ${logs.map((r,i)=>{const p=r.total?Math.round(r.score/r.total*100):0;return `<tr><td>${esc(r.date)}</td><td>${r.subjects.map(esc).join('・')}</td><td>${r.score}/${r.total}</td><td>${p}%</td><td>${fmt(r.used)}${r.auto?'（自動交卷）':''}</td><td><button class="btn small" onclick="viewLog(${i})">檢視</button></td></tr>`}).join('')}
+      ${logs.map((r,i)=>{const p=r.total?Math.round(r.score/r.total*100):0;return `<tr><td>${esc(r.date)}</td><td>${r.subjects.map(esc).join('・')}<br><small>${esc(sourceFilterText(r.sourceFilter))}</small></td><td>${r.score}/${r.total}</td><td>${p}%</td><td>${fmt(r.used)}${r.auto?'（自動交卷）':''}</td><td><button class="btn small" onclick="viewLog(${i})">檢視</button></td></tr>`}).join('')}
     </table>`:'<p>尚無紀錄，完成一次模擬考後就會出現在這裡。（最多保留最近 20 次）</p>'}
-  </div>`;
-}
+  </div>${sourceStatsHTML(st)}`;}
 function clearStats(){
   if(!confirm('確定清除你的學習統計與模擬考紀錄？（錯題本會保留）'))return;
   const n=currentName();
@@ -1143,17 +1188,16 @@ function optionsListHTML(q){
 function renderNotebook(){
   const name=currentName(), w=wrongMap(), subj=$('#nbSubj').value, tp=$('#nbType').value;
   $('#nbName').textContent=name;
-  const match=q=>(!subj||q.subject===subj)&&(!tp||q.type===tp);
+  const match=q=>(!subj||q.subject===subj)&&(!tp||q.type===tp)&&sourceMatch(q,{category:$('#nbCategory').value});
   const items=Object.entries(w).map(([id,e])=>({id,e,q:bank.find(x=>x.id===id)}))
-    .filter(x=>x.q?match(x.q):(!subj&&!tp))
-    .sort((a,b)=>Number(a.e.mastered)-Number(b.e.mastered)||(b.e.wrong||0)-(a.e.wrong||0));
+    .filter(x=>x.q?match(x.q):(!subj&&!tp&&!$('#nbCategory').value)).sort((a,b)=>Number(a.e.mastered)-Number(b.e.mastered)||(b.e.wrong||0)-(a.e.wrong||0));
   const pending=Object.entries(w).filter(([id,e])=>!e.mastered).map(([id])=>bank.find(q=>q.id===id)).filter(q=>q&&match(q)).length;
   $('#nbPractice').textContent=subj?`🔁 練習${subj}${tp?'・'+TYPES[tp]:''}未訂正錯題（${pending} 題）`:'🔁 請先選擇科目';
   $('#nbPractice').disabled=!subj||pending===0;
   $('#nbList').innerHTML=items.length?items.map(({id,e,q})=>q?`
     <div class="card nb ${e.mastered?'done':''}">
       <div class="qhead"><span><span class="typeTag">${TYPES[q.type]}</span>${esc(q.subject)}${q.unit?'・'+esc(q.unit):''}</span><span>${e.mastered?'✅ 已訂正':'❗ 未訂正'}・答錯 ${e.wrong||0} 次${e.last?'・'+esc(e.last):''}</span></div>
-      <div class="qtext">${esc(q.question)}</div>
+      ${sourceBadge(q)}<div class="qtext">${esc(q.question)}</div>
       ${q.image?`<img class="qimg" src="${esc(q.image)}" alt="示意圖">`:''}
       ${optionsListHTML(q)}
       ${q.source?`<p class="small">出處：${esc(q.source)}</p>`:''}
@@ -1176,13 +1220,14 @@ function practiceWrong(){
 /* ===== 校長室 ===== */
 function openOffice(){show('office')}
 function renderOffice(){
+ renderSourceOffice();
   $('#offStats').innerHTML=SUBJECTS.map(s=>`<span class="chip">${ico(s.icon,'ico-xs')}${s.name} ${bank.filter(q=>q.subject===s.name).length} 題</span>`).join('')
     +`<br><span class="chip">單選 ${bank.filter(q=>q.type==='single').length}</span><span class="chip">多選 ${bank.filter(q=>q.type==='multi').length}</span><span class="chip">填充 ${bank.filter(q=>q.type==='fill').length}</span>`;
   const f=$('#offFilter').value;
-  const list=bank.filter(q=>!f||q.subject===f);
+  const list=officeVisible();
   $('#offList').innerHTML=list.length?list.map(q=>`
     <div class="card row">
-      <div><span class="typeTag">${TYPES[q.type]}</span><b>[${esc(q.subject)}]</b> ${esc(q.question.slice(0,80))}${q.question.length>80?'…':''} ${q.image?'🖼️':''}</div>
+      <div><label class="source-check"><input type="checkbox" class="source-row-check" data-index="${bank.indexOf(q)}" ${sourceSelected.has(q.id)?'checked':''} onchange="toggleSourceRow(Number(this.dataset.index),this.checked)">選取</label>${sourceBadge(q)}<span class="typeTag">${TYPES[q.type]}</span><b>[${esc(q.subject)}]</b> ${esc(q.question.slice(0,80))}${q.question.length>80?'…':''} ${q.image?'🖼️':''}</div>
       <div class="actions" style="margin:0"><button class="btn small" onclick="editQ('${q.id}')">編輯</button><button class="btn small danger" onclick="delQ('${q.id}')">刪除</button></div>
     </div>`).join(''):'<p class="center">尚無題目，請新增或匯入 CSV。</p>';
   math($('#offList'));
@@ -1208,8 +1253,7 @@ function refreshAnsChoices(init){
     :'<span class="hint">（請先填寫選項）</span>';
 }
 function openEditor(q){
-  const isNew=!q;
-  editingId=isNew?null:q.id;
+  const isNew=!q;const sm=sourceMeta(q||{category:'practice'});$('#eCategory').value=sm.category;$('#eExamName').value=sm.examName;$('#eExamYear').value=sm.examYear;$('#ePaperName').value=sm.paperName;$('#eOriginalNo').value=sm.originalNo;editingId=isNew?null:q.id;
   q=q?normQ(q):{subject:SUBJECTS[0].name,type:'single',unit:'',question:'',options:{},answer:'',explanation:'',source:'',image:''};
   $('#eSubject').innerHTML=SUBJECTS.map(s=>`<option ${s.name===q.subject?'selected':''}>${s.name}</option>`).join('');
   $('#eType').value=q.type;
@@ -1239,7 +1283,7 @@ function readEditor(){
   else if(type==='multi')answer=normAnswer('multi',[...document.querySelectorAll('.mcb:checked')].map(c=>c.value).join(''));
   else answer=$('#eAnsF').value.trim();
   return {
-    id:editingId||('q'+Date.now().toString(36)+Math.random().toString(36).slice(2,6)),
+    ...sourceMeta({category:$('#eCategory').value,examName:$('#eExamName').value,examYear:$('#eExamYear').value,paperName:$('#ePaperName').value,originalNo:$('#eOriginalNo').value}),id:editingId||('q'+Date.now().toString(36)+Math.random().toString(36).slice(2,6)),
     subject:$('#eSubject').value,
     type,
     unit:$('#eUnit').value.trim(),
@@ -1341,7 +1385,7 @@ function importCSV(text){
   const col=names=>{for(const n of names){const i=head.indexOf(n);if(i>=0)return i}return -1};
   const cQ=col(['題目']), cA=col(['答案']);
   if(cQ<0||cA<0){alert('欄位缺少：必須包含「題目」與「答案」欄位');return}
-  const cS=col(['科目']), cT=col(['題型']), cU=col(['單元']), cE=col(['解析','詳解']), cSrc=col(['詳解題目出處','出處']), cImg=col(['圖片']);
+  const cCat=col(['題庫類別','category']),cEN=col(['考試名稱','examName']),cEY=col(['年度','examYear']),cPN=col(['試卷名稱','paperName']),cON=col(['原題號','originalNo']),cID=col(['題目ID','id']);const cS=col(['科目']), cT=col(['題型']), cU=col(['單元']), cE=col(['解析','詳解']), cSrc=col(['詳解題目出處','出處']), cImg=col(['圖片']);
   const cOpt={};
   OPT_KEYS.forEach((k,idx)=>cOpt[k]=col([`選項${k}`,`選項${'ABCDE'[idx]}`]));
   const defSubj=$('#defSubj').value||SUBJECTS[0].name;
@@ -1363,8 +1407,8 @@ function importCSV(text){
     }
     if(type==='fill')opts={};
     const subject=g(cS)||defSubj;
-    const id=hid(subject+'|'+stem);
-    const q={
+    const id=g(cID)||hid(subject+'|'+stem);const q={
+ ...importSourceMeta({category:g(cCat),examName:cEN>=0?g(cEN):undefined,examYear:cEY>=0?g(cEY):undefined,paperName:cPN>=0?g(cPN):undefined,originalNo:cON>=0?g(cON):undefined},bank.find(x=>x.id===id)),
       id,subject,type,unit:g(cU),question:stem,options:opts,
       answer:normAnswer(type,answerRaw),
       explanation:g(cE),source:g(cSrc),
@@ -1395,8 +1439,7 @@ function importJSON(text){
   let n=0;
   arr.forEach(raw=>{
     if(!raw||!raw.subject||!raw.question)return;
-    const q=normQ(raw);
-    if(validateQ(q))return;
+    const q=normQ(raw);Object.assign(q,importSourceMeta(raw,bank.find(x=>x.id===q.id)));if(validateQ(q))return;
     const i=bank.findIndex(x=>x.id===q.id);
     if(i>=0)bank[i]=q;else bank.push(q);
     n++;
@@ -1878,7 +1921,8 @@ document.addEventListener('hw:authenticated',async()=>{
     });
   }
   function refreshAppState(){
-    bank=load(KEY_BANK,[]);if(!Array.isArray(bank))bank=[];bank=bank.map(normQ);
+ sourcePick={category:'',examName:'',examYear:'',paperName:'',unit:''};sourceOffice={...sourcePick};sourceSelected.clear();
+    document.getElementById('importCategory').value='';document.getElementById('offBatch').replaceChildren();document.getElementById('nbCategory').value='';bank=load(KEY_BANK,[]);if(!Array.isArray(bank))bank=[];bank=bank.map(normQ);
     wrongAll=load(KEY_WRONG,{});stats=load(KEY_STATS,null)||migrateStats(load(KEY_STATS_OLD,{}));examLog=load(KEY_EXAMS,{});
     quiz=null;exam=null;lastResult=null;activeCtx=null;officeUnlocked=false;
     if(initialized){document.getElementById('stuName').value=localStorage.getItem(KEY_STU)||'';restoreExam();show('home')}
@@ -2019,7 +2063,7 @@ document.addEventListener('hw:authenticated',async()=>{
   function installOfficeGuards(){
     var originalShow=window.show;
     window.show=function(view){if(view==='office'&&!canManageOffice())return;return originalShow.apply(this,arguments)};
-    ['openOffice','renderOffice','openEditor','editQ','saveQ','delQ','clearBank','readEditor','updatePreview','syncEditorType','refreshAnsChoices','importCSV','importJSON','exportJSON'].forEach(function(name){
+    ['applySourceBatch','toggleSourceRow','selectSourceVisible','renderSourceOffice','downloadCategoryTemplate','exportCategoryCSV','openOffice','renderOffice','openEditor','editQ','saveQ','delQ','clearBank','readEditor','updatePreview','syncEditorType','refreshAnsChoices','importCSV','importJSON','exportJSON'].forEach(function(name){
       var original=window[name];
       if(typeof original==='function')window[name]=function(){if(!canManageOffice())return;return original.apply(this,arguments)};
     });
