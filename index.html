@@ -453,6 +453,7 @@ html.hw-passphrase-locked #hwBootGate,html.hw-passphrase-locked #hwaMask{display
   </section>
 
   <section id="office" class="hidden">
+ <div class="card" id="hwStudentReports"></div>
     <div class="card">
       <div class="row">
         <h2><img class="ico-md" data-ico="wand" alt="">校長室</h2>
@@ -1879,7 +1880,7 @@ document.addEventListener('hw:authenticated',async()=>{
 (function(){
  let ready=false;
  window.hwGate={isReady:()=>ready,lock:function(){
- ready=false;document.documentElement.classList.add('hw-locked');
+ ready=false;document.documentElement.classList.add('hw-locked');document.dispatchEvent(new Event('hw:report-access-cleared'));
  if(window.hwWelcome)window.hwWelcome.hide();
  document.querySelectorAll('body>header,main.wrap').forEach(e=>e.inert=true);
  document.querySelectorAll('audio,video').forEach(e=>e.pause());
@@ -2173,7 +2174,18 @@ document.addEventListener('hw:authenticated',async()=>{
     var boot=document.getElementById('hwBootGate');if(boot)boot.remove();
   }
 
-  function canManageOffice(){return !!currentUser&&window.hwGate.isReady()&&currentRole==='teacher'}
+  window.hwReportsBridge=Object.freeze({
+ allowed:function(){return canManageOffice()},
+ rpc:async function(name,args){
+  if(!canManageOffice()||!sb)throw new Error('僅限已登入的老師使用報表');
+  if(!['hw_teacher_report_accounts_v1','hw_teacher_report_detail_v1'].includes(name))throw new Error('不支援的報表查詢');
+  var owner=currentUser.id,stamp=generation;
+  var result=await sb.rpc(name,args);
+  if(stamp!==generation||!currentUser||currentUser.id!==owner||!canManageOffice())throw new Error('登入狀態已變更，報表已停止讀取');
+  return result;
+ }
+});
+ function canManageOffice(){return !!currentUser&&window.hwGate.isReady()&&currentRole==='teacher'}
   function syncOfficeAccess(){
     var allowed=canManageOffice(),btn=document.getElementById('hwOfficeBtn');
     document.documentElement.classList.toggle('hw-teacher',allowed);
@@ -2365,5 +2377,163 @@ document.addEventListener('hw:authenticated',async()=>{
  })}
  var main=document.querySelector('main');if(main){wrapTables();new MutationObserver(wrapTables).observe(main,{childList:true,subtree:true})}
 })();
-</script></body>
+</script><script id="hw-student-reports-module">
+/* 新增模組：全站唯讀學生報表；不使用個人作答狀態，不加入同步佇列。 */
+(function(){
+ 'use strict';
+ let rows=[],loaded=false,busy=false,epoch=0,detail=null,selection='',errorNote='',loadNote='尚未讀取。請按「讀取／更新全站紀錄」。';
+ let needle='',subject='',onlyPending=false,includeTeachers=false,activity='all',sort='name';
+ const $=id=>document.getElementById(id);
+ const object=v=>v&&typeof v==='object'&&!Array.isArray(v)?v:{};
+ const num=v=>Number.isFinite(Number(v))?Math.max(0,Number(v)):0;
+ const count=v=>Math.floor(num(v));
+ function parse(t,fallback){if(t==null)return fallback;try{return JSON.parse(t)??fallback}catch{return fallback}}
+ function totals(s){return Object.values(object(s)).reduce((a,v)=>({n:a.n+count(v?.n),r:a.r+Math.min(count(v?.n),count(v?.r))}),{n:0,r:0})}
+ function when(v){if(!v)return '—';const d=new Date(v);return isNaN(d)?'—':d.toLocaleString('zh-TW',{timeZone:'Asia/Taipei'})}
+ const rate=(r,n)=>n?Math.round(r/n*100)+'%':'—';
+ function allowed(){return !!window.hwReportsBridge?.allowed()&&window.hwGate?.isReady()}
+ function namesOf(stats,wrong,exams,current,display){
+  const names=new Set([...Object.keys(object(stats)),...Object.keys(object(wrong)),...Object.keys(object(exams))]);
+  if(typeof current==='string'&&current.trim())names.add(current.trim());
+  return names.size?[...names]:[display||'未設定姓名'];
+ }
+ function normalize(a){
+  const s2=parse(a.stats_text,null),old=object(parse(a.old_stats_text,{}));
+  const st=s2===null?Object.fromEntries(Object.entries(old).map(([n,v])=>[n,{subj:object(v),type:{}}])):object(s2);
+  const wrong=object(parse(a.wrong_text,{})),exams=object(a.exams_summary);
+  const current=parse(a.student_text,typeof a.student_text==='string'?a.student_text:'');
+  return namesOf(st,wrong,exams,current,a.display_name).map(name=>{
+   const s=object(st[name]),w=object(wrong[name]),t=totals(s.subj);
+   const entries=Object.values(w);const ex=object(exams[name]);
+   return {...a,name,stats:s,wrong:w,n:t.n,r:t.r,pending:entries.filter(v=>!v?.mastered).length,
+    mastered:entries.filter(v=>v?.mastered).length,wrongCount:entries.length,examCount:count(ex.count),latestExam:typeof ex.latest==='string'?ex.latest:'—'};
+  });
+ }
+ function subset(){
+  const q=needle.trim().toLocaleLowerCase();
+  let list=rows.filter(r=>(includeTeachers||!r.is_teacher)&&(!q||[r.name,r.display_name,r.user_id].join(' ').toLocaleLowerCase().includes(q)));
+  list=list.map(r=>{const t=subject?totals({x:r.stats.subj?.[subject]}):{n:r.n,r:r.r};return {...r,viewN:t.n,viewR:t.r}})
+   .filter(r=>(!onlyPending||r.pending>0)&&(activity==='all'||(activity==='answered'?r.viewN>0:r.viewN===0)));
+  const collator=new Intl.Collator('zh-Hant',{numeric:true});
+  list.sort((a,b)=>sort==='attempts'?b.viewN-a.viewN:sort==='pending'?b.pending-a.pending:sort==='rate'?(a.viewN?a.viewR/a.viewN:2)-(b.viewN?b.viewR/b.viewN:2):sort==='sync'?String(b.last_synced||'').localeCompare(String(a.last_synced||'')):collator.compare(a.name,b.name)||a.user_id.localeCompare(b.user_id));
+  return list;
+ }
+ function reset(){epoch++;rows=[];loaded=false;busy=false;detail=null;selection='';errorNote='';loadNote='尚未讀取。請按「讀取／更新全站紀錄」。';needle='';subject='';onlyPending=false;includeTeachers=false;activity='all';sort='name';if($('hwReportList'))$('hwReportList').replaceChildren();if($('hwReportDetail'))$('hwReportDetail').replaceChildren();if($('hwReportStatus'))$('hwReportStatus').textContent=loadNote;if($('hwReportMetrics'))$('hwReportMetrics').replaceChildren();if($('hwReportSearch'))$('hwReportSearch').value='';if($('hwReportSubject'))$('hwReportSubject').value='';if($('hwReportPending'))$('hwReportPending').checked=false;if($('hwReportTeachers'))$('hwReportTeachers').checked=false;if($('hwReportActivity'))$('hwReportActivity').value='all';if($('hwReportSort'))$('hwReportSort').value='name';}
+ function mount(){
+  if(!allowed())return;
+  const host=$('hwStudentReports');if(!host)return;
+  if(host.dataset.mounted!=='true'){
+   host.dataset.mounted='true';
+   host.innerHTML=`<h2>📊 全站學生作答總覽</h2>
+    <p class="small">僅限獲授權老師。讀取的是學生已同步的雲端紀錄，不會改動題庫、學生錯題或老師自己的統計。</p>
+    <div class="toolbar"><button class="btn gold" id="hwReportLoad">☁️ 讀取／更新全站紀錄</button><button class="btn" id="hwReportExport">📥 匯出目前篩選 CSV</button></div>
+    <p id="hwReportStatus" role="status" aria-live="polite"></p>
+    <div class="source-grid"><label>搜尋學生／帳號暱稱／UUID<input id="hwReportSearch" type="search" placeholder="輸入姓名或帳號識別碼"></label>
+    <label>統計科目<select id="hwReportSubject"><option value="">全部科目</option>${SUBJECTS.map(s=>`<option>${esc(s.name)}</option>`).join('')}</select></label>
+    <label>作答狀態<select id="hwReportActivity"><option value="all">全部</option><option value="answered">已有作答</option><option value="none">所選科目尚無作答</option></select></label>
+    <label>排序<select id="hwReportSort"><option value="name">姓名</option><option value="attempts">作答題數多到少</option><option value="pending">未訂正多到少</option><option value="rate">正確率低到高</option><option value="sync">雲端更新新到舊</option></select></label></div>
+    <div class="toolbar"><label class="source-check"><input id="hwReportPending" type="checkbox">只看有未訂正錯題</label><label class="source-check"><input id="hwReportTeachers" type="checkbox">包含老師帳號</label></div>
+    <p class="small">同一帳號若使用不同「學生姓名／座號」，將分列顯示；以 UUID 區分同名帳號。未作答帳號也會列出。科目篩選僅作用於累計題數與正確率，其餘欄位仍為全科。</p>
+    <div id="hwReportMetrics" class="metrics"></div><div id="hwReportList"></div><div id="hwReportDetail"></div>
+    <details><summary>紀錄範圍與設定說明</summary><p class="small">首次使用請執行隨附 SQL 並將老師加入全站報表授權名單。預設排除資料庫標示為 teacher 或已加入報表名單的帳號；其他帳號視為學生候選。自訂角色系統未標記老師時，可能將老師列入學生清單。只顯示保留且同步成功的紀錄；「雲端更新」不是最後作答時間。舊版無逐次練習紀錄，不能回溯答案或按日期拆分累計統計。模擬考每個姓名最多保留最近 20 次，為保留次數而非終身總次數。成績來自原網站用戶端紀錄，不是防作弊認證。</p></details>`;
+   $('hwReportLoad').addEventListener('click',loadAll);
+   $('hwReportSearch').addEventListener('input',e=>{needle=e.target.value;render()});
+   [['hwReportSubject',v=>subject=v],['hwReportActivity',v=>activity=v],['hwReportSort',v=>sort=v]].forEach(([id,set])=>$(id).addEventListener('change',e=>{set(e.target.value);render()}));
+   $('hwReportPending').addEventListener('change',e=>{onlyPending=e.target.checked;render()});
+   $('hwReportTeachers').addEventListener('change',e=>{includeTeachers=e.target.checked;render()});
+   $('hwReportExport').addEventListener('click',exportOverview);
+   host.addEventListener('click',e=>{
+    const btn=e.target.closest('button[data-report-action]');if(!btn||!host.contains(btn)||!allowed())return;
+    const i=Number(btn.dataset.row);if(btn.dataset.reportAction==='detail')openDetail(i);
+    if(btn.dataset.reportAction==='exam')openExam(Number(btn.dataset.exam));
+    if(btn.dataset.reportAction==='examcsv')exportExams();
+    if(btn.dataset.reportAction==='close'){$('hwReportDetail').replaceChildren();detail=null;selection=''}
+   });
+  }
+  render();
+ }
+ async function loadAll(){
+  if(!allowed()||busy)return;
+  const token=++epoch;busy=true;errorNote='';loadNote='正在分批讀取全站帳號…';render();
+  try{
+   const all=[];const seen=new Set();let after=null;
+   do{
+    const r=await window.hwReportsBridge.rpc('hw_teacher_report_accounts_v1',{p_after:after,p_limit:50});
+    if(token!==epoch||!allowed())return;
+    if(r.error)throw r.error;
+    if(!r.data||!Array.isArray(r.data.accounts))throw new Error('報表回傳格式錯誤，請確認 SQL 版本');
+    for(const a of r.data.accounts){if(!a||typeof a.user_id!=='string'||seen.has(a.user_id))throw new Error('帳號分頁資料重複或缺少 UUID');seen.add(a.user_id);all.push(a)}
+    const next=r.data.next_cursor;if(next&&(!r.data.accounts.length||next===after))throw new Error('分頁游標異常，已停止以免漏列資料');
+    after=next||null;loadNote='已讀取 '+all.length+' 個帳號，載入中…';render();
+   }while(after);
+   rows=all.flatMap(normalize);loaded=true;detail=null;selection='';$('hwReportDetail').replaceChildren();
+   loadNote='完成讀取 '+all.length+' 個帳號（不含目前登入者），共 '+rows.length+' 筆姓名紀錄。讀取時間：'+when(new Date().toISOString())+'。';
+  }catch(e){if(token!==epoch)return;errorNote='讀取失敗：'+String(e.message||e)+'。請確認已執行 SQL、老師已加入全站報表授權名單，並檢查網路。'+(loaded?' 下方保留上一次成功讀取資料，並非最新。':'');}
+  finally{if(token===epoch&&allowed()){busy=false;render()}}
+ }
+ function render(){
+  if(!allowed()||!$('hwReportList'))return;
+  $('hwReportLoad').disabled=busy;$('hwReportExport').disabled=busy||!loaded;
+  $('hwReportStatus').textContent=errorNote||loadNote;$('hwReportStatus').style.color=errorNote?'#ffab91':'';
+  const list=subset(),n=list.reduce((a,r)=>a+r.viewN,0),right=list.reduce((a,r)=>a+r.viewR,0);
+  $('hwReportMetrics').innerHTML=[['篩選帳號',new Set(list.map(r=>r.user_id)).size],['姓名紀錄',list.length],['累計作答',n],['正確率',rate(right,n)],['全科未訂正',list.reduce((a,r)=>a+r.pending,0)]].map(([label,v])=>`<div class="metric">${label}<b>${esc(v)}</b></div>`).join('');
+  $('hwReportList').innerHTML=!loaded?'<p>尚未讀取全站資料。</p>':!list.length?'<p>沒有符合條件的紀錄。</p>':`<div class="hw-table-scroll" tabindex="0" role="region" aria-label="全站學生總覽，可左右滑動"><table class="tbl"><thead><tr><th>姓名／帳號</th><th>累計作答${subject?'（'+esc(subject)+'）':''}</th><th>答對</th><th>正確率</th><th>全科未訂正</th><th>保留模擬考</th><th>雲端更新</th><th>詳情</th></tr></thead><tbody>${list.map(r=>`<tr><td>${esc(r.name)}<br><small>${esc(r.display_name)}${r.is_teacher?'（老師）':''}<br>UUID：${esc(r.user_id)}</small></td><td>${r.viewN}</td><td>${r.viewR}</td><td>${rate(r.viewR,r.viewN)}</td><td>${r.pending}</td><td>${r.examCount}</td><td>${esc(when(r.last_synced))}</td><td><button class="btn small" data-report-action="detail" data-row="${rows.findIndex(x=>x.user_id===r.user_id&&x.name===r.name)}">查看</button></td></tr>`).join('')}</tbody></table></div>`;
+ }
+ async function openDetail(index){
+  if(!allowed()||busy)return;const row=rows[index];if(!row)return;
+  const token=epoch,key=row.user_id+'|'+row.name;selection=key;detail=null;
+  $('hwReportDetail').textContent='正在讀取 '+row.name+' 的個人紀錄…';
+  try{
+   const res=await window.hwReportsBridge.rpc('hw_teacher_report_detail_v1',{p_user_id:row.user_id});
+   if(!allowed()||token!==epoch||selection!==key)return;if(res.error)throw res.error;
+   if(res.data?.user_id!==row.user_id)throw new Error('回傳帳號不符');
+   const d=object(res.data.data),s2=parse(d.hw_stats_v2,null),old=object(parse(d.hw_stats_v1,{}));
+   const st=s2===null?{subj:object(old[row.name]),type:{}}:object(object(s2)[row.name]);
+   detail={row,stats:st,wrong:object(object(parse(d.hw_wrong_v1,{}))[row.name]),logs:Array.isArray(object(parse(d.hw_exams_v1,{}))[row.name])?object(parse(d.hw_exams_v1,{}))[row.name]:[],last:res.data.last_synced};
+   renderDetail();
+  }catch(e){if(allowed()&&token===epoch&&selection===key)$('hwReportDetail').textContent='詳細紀錄讀取失敗：'+String(e.message||e)}
+ }
+ function summaryTable(title,data,labels){
+  return `<h3>${esc(title)}</h3><div class="hw-table-scroll" tabindex="0"><table class="tbl"><thead><tr><th>項目</th><th>作答</th><th>答對</th><th>正確率</th></tr></thead><tbody>${labels.map(([k,label])=>{const n=count(data?.[k]?.n),r=Math.min(n,count(data?.[k]?.r));return `<tr><td>${esc(label)}</td><td>${n}</td><td>${r}</td><td>${rate(r,n)}</td></tr>`}).join('')}</tbody></table></div>`;
+ }
+ function renderDetail(){
+  if(!allowed()||!detail)return;const d=detail,st=d.stats;
+  $('hwReportDetail').innerHTML=`<div class="pv" style="margin-top:20px"><div class="row"><h2>👤 ${esc(d.row.name)} 的作答詳情</h2><button class="btn small" data-report-action="close">關閉詳情</button></div><p class="small">帳號暱稱：${esc(d.row.display_name)}<br>UUID：${esc(d.row.user_id)}<br>雲端更新：${esc(when(d.last))}</p>
+   ${summaryTable('各科累計統計',st.subj,SUBJECTS.map(s=>[s.name,s.name]))}
+   ${summaryTable('各題型累計統計',st.type,Object.entries(TYPES))}
+   ${summaryTable('題庫來源統計（僅啟用分類後累計）',st.source,[['past','歷屆試題'],['practice','其他練習題'],['unclassified','待分類']])}
+   <h3>📕 錯題與訂正狀況（全科）</h3><div>${Object.keys(d.wrong).length?Object.entries(d.wrong).sort((a,b)=>Number(!!a[1]?.mastered)-Number(!!b[1]?.mastered)).map(([id,e])=>{
+    const q=bank.find(q=>q.id===id);return `<details class="rev ${e?.mastered?'ok':'bad'}"><summary>${e?.mastered?'✅ 已訂正':'❗ 未訂正'}・答錯 ${count(e?.wrong)} 次・${esc(q?.subject||'題目已不在目前題庫')}・${esc(q?.question?.slice(0,55)||id)}</summary><p class="small">題目 ID：${esc(id)}；最後錯題日期：${esc(e?.last||'—')}</p>${q?`<div class="qtext">${esc(q.question)}</div>${sourceBadge(q)}${q.image?`<img class="qimg" src="${esc(q.image)}" alt="題目圖片">`:''}${optionsListHTML(q)}${q.explanation?`<div class="expl pw">${esc(q.explanation)}</div>`:''}`:'<p>保留錯題狀態，但目前共用題庫已無此題，無法顯示題幹。</p>'}</details>`;
+   }).join(''):'<p>目前沒有雲端錯題紀錄。</p>'}</div>
+   <h3>📝 保留的模擬考（全科）</h3><div class="toolbar"><button class="btn" data-report-action="examcsv" ${d.logs.length?'':'disabled'}>匯出該生模擬考逐題 CSV</button></div>
+   <div class="hw-table-scroll" tabindex="0"><table class="tbl"><thead><tr><th>日期</th><th>科目／來源條件</th><th>答對／總題數</th><th>正確率</th><th>用時</th><th>逐題紀錄</th></tr></thead><tbody>${d.logs.map((r,i)=>`<tr><td>${esc(r.date||'—')}</td><td>${(Array.isArray(r.subjects)?r.subjects:[]).map(esc).join('・')}<br><small>${esc(sourceFilterText(r.sourceFilter))}</small></td><td>${count(r.score)}/${count(r.total)}</td><td>${rate(count(r.score),count(r.total))}</td><td>${esc(fmt(num(r.used)))}${r.auto?'（自動交卷）':''}</td><td><button class="btn small" data-report-action="exam" data-exam="${i}">查看逐題答案</button></td></tr>`).join('')||'<tr><td colspan="6">尚無保留的模擬考</td></tr>'}</tbody></table></div>
+   <p class="small">練習模式僅有累計統計與錯題狀態，沒有歷次逐題答案；不會以目前題庫推測學生當時選了什麼。</p><div id="hwReportExamReview"></div></div>`;
+  math($('hwReportDetail'));
+ }
+ function viewItem(item){const x=object(item),q=normQ({...object(x.q),id:x.id,subject:x.subject||x.q?.subject});return {q,sel:String(x.sel??''),answered:x.answered!==undefined?!!x.answered:!!String(x.sel??'').trim(),ok:!!x.ok,sec:count(x.sec),flag:!!x.flag}}
+ function openExam(index){
+  if(!allowed()||!detail)return;const rec=detail.logs[index];if(!rec)return;
+  const items=Array.isArray(rec.items)?rec.items:[];
+  $('hwReportExamReview').innerHTML=`<h3>模擬考逐題檢討：${esc(rec.date||'—')}</h3><p class="small">僅供老師檢視，不會重新判分、寫入錯題或更動任何人的統計。紅框／綠框以原紀錄判分為準。</p>${items.map((item,i)=>{
+   const v=viewItem(item),q=v.q;const image=q.image||bank.find(b=>b.id===q.id)?.image||'';
+   return `<div class="rev ${v.ok?'ok':'bad'}"><div class="qhead"><span>第 ${i+1} 題・${esc(q.subject)}・${esc(TYPES[q.type]||q.type)}・${v.sec} 秒${v.flag?' 🚩':''}</span><span>${!v.answered?'未作答':v.ok?'答對':'答錯'}</span></div>${sourceBadge(q)}<div class="qtext">${esc(q.question||'紀錄未保留題幹')}</div>${image?`<img class="qimg" src="${esc(image)}" alt="題目圖片">`:''}<div class="opt-static">學生作答：<b>${esc(v.sel||'（未作答）')}</b></div>${optionsListHTML(q)}${q.type!=='fill'?`<div class="small pw">正確答案：${correctHTML(q)}</div>`:''}${q.source?`<p class="small">出處：${esc(q.source)}</p>`:''}${q.explanation?`<div class="expl pw">${esc(q.explanation)}</div>`:''}</div>`;
+  }).join('')||'<p>這筆考試未保留逐題資料。</p>'}`;
+  math($('hwReportExamReview'));
+ }
+ function csvCell(v){let s=String(v??'');if(/^[\s\uFEFF]*[=+\-@]/u.test(s))s="'"+s;return '"'+s.replace(/"/g,'""')+'"'}
+ function downloadCSV(filename,data){if(!allowed())return;downloadText(filename,'\uFEFF'+data.map(row=>row.map(csvCell).join(',')).join('\r\n'),'text/csv;charset=utf-8')}
+ function exportOverview(){if(!allowed()||busy||!loaded)return;const list=subset();downloadCSV('全站學生作答總覽.csv',[
+  ['帳號UUID','帳號暱稱','學生姓名','所選統計科目','累計作答','累計答對','正確率','全科未訂正錯題','全科已訂正錯題','保留模擬考次數','最近保留模擬考日期','雲端更新（台北）'],
+  ...list.map(r=>[r.user_id,r.display_name,r.name,subject||'全部科目',r.viewN,r.viewR,rate(r.viewR,r.viewN),r.pending,r.mastered,r.examCount,r.latestExam,when(r.last_synced)])]);}
+ function exportExams(){if(!allowed()||!detail)return;const d=detail;downloadCSV('學生模擬考逐題紀錄.csv',[
+  ['帳號UUID','學生姓名','考試ID','日期','題序','題目ID','科目','題型','題目','選項','學生答案','正確答案','結果','作答秒數','標記','解析','出處'],
+  ...d.logs.flatMap(r=>(Array.isArray(r.items)?r.items:[]).map((item,i)=>{const v=viewItem(item),q=v.q;return [d.row.user_id,d.row.name,r.id,r.date,i+1,q.id,q.subject,TYPES[q.type],q.question,Object.entries(q.options).map(([k,t])=>k+'. '+t).join('\n'),v.sel,q.answer,!v.answered?'未作答':v.ok?'答對':'答錯',v.sec,v.flag?'是':'否',q.explanation,q.source]}))]);}
+ window.hwStudentReports=Object.freeze({mount,reset});
+ const original=window.renderOffice;
+ window.renderOffice=function(){const result=original.apply(this,arguments);if(allowed())mount();return result};
+ document.addEventListener('hw:report-access-cleared',reset);
+})();
+
+</script>
+</body>
 </html>
