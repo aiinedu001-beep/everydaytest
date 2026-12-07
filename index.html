@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="zh-Hant" class="hw-locked">
+<html lang="zh-Hant" class="hw-locked hw-passphrase-locked">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
@@ -322,8 +322,76 @@ html:not(.hw-teacher) #office{display:none!important}
  .hwa-box{max-height:none!important}
  .hw-house-banners{display:none}
 }
-</style><style id="hw-source-styles">.source-panel{margin:12px 0}.source-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(155px,1fr));gap:10px;margin:12px 0}.source-grid label{min-width:0}.source-grid input,.source-grid select{width:100%}.source-sub{display:block;font-size:.78rem;opacity:.8}.source-badges{display:flex;flex-wrap:wrap;gap:4px;margin:7px 0}.source-badges .chip{font-size:.76rem}.source-check{display:inline-flex;gap:8px;align-items:center}.source-check input{width:20px;height:20px}.source-row-check{accent-color:#c9a24d}@media(max-width:760px){.source-grid{grid-template-columns:minmax(0,1fr)}#sourceFilters>.toolbar>.btn{flex:1 1 130px}.source-badges .chip{max-width:100%;overflow-wrap:anywhere}}</style></head>
-<body><div id="hwBootGate" role="status"><h2>霍格華茲題庫學院</h2><p>正在準備登入畫面…</p><noscript>請啟用 JavaScript 才能登入使用。</noscript></div>
+</style><style id="hw-source-styles">.source-panel{margin:12px 0}.source-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(155px,1fr));gap:10px;margin:12px 0}.source-grid label{min-width:0}.source-grid input,.source-grid select{width:100%}.source-sub{display:block;font-size:.78rem;opacity:.8}.source-badges{display:flex;flex-wrap:wrap;gap:4px;margin:7px 0}.source-badges .chip{font-size:.76rem}.source-check{display:inline-flex;gap:8px;align-items:center}.source-check input{width:20px;height:20px}.source-row-check{accent-color:#c9a24d}@media(max-width:760px){.source-grid{grid-template-columns:minmax(0,1fr)}#sourceFilters>.toolbar>.btn{flex:1 1 130px}.source-badges .chip{max-width:100%;overflow-wrap:anywhere}}</style>
+<style id="hw-passphrase-style">
+html.hw-passphrase-locked #hwBootGate,html.hw-passphrase-locked #hwaMask{display:none!important}
+#hwPassphraseGate[hidden]{display:none!important}
+#hwPassphraseGate{position:fixed;inset:0;z-index:10002;display:flex;align-items:center;justify-content:center;padding:18px;overflow:auto;background:radial-gradient(ellipse at top,#302044dd,#0b0711ed 75%);color:#f3dfa2}
+.hw-passphrase-box{position:relative;width:100%;max-width:440px;padding:28px;border:1.5px solid #c9a24d99;border-radius:18px;background:#120d1bf5;box-shadow:0 0 46px #c9a24d2e,0 20px 70px #0009;text-align:center;max-height:calc(100dvh - 36px);overflow:auto}
+.hw-passphrase-box h2{font-size:1.5rem;line-height:1.6}.hw-passphrase-box p{line-height:1.8}
+.hw-passphrase-box label{display:block;text-align:left;margin:16px 0 8px;font-weight:700}
+#hwPassphraseInput{font-size:16px;min-height:46px}#hwPassphraseSubmit{width:100%;min-height:46px;margin-top:16px}
+#hwPassphraseMsg{min-height:1.8em;color:#ffab91;margin:10px 0 0;overflow-wrap:anywhere}
+.hw-passphrase-note{font-size:.85rem;color:#c2b496}
+@media(max-width:480px){.hw-passphrase-box{padding:22px}.hw-passphrase-box h2{font-size:1.25rem}}
+</style>
+</head>
+<body>
+<!-- 新增：登入前密語入口。每次重新載入網頁均需重新輸入，不變更原有帳號與權限。 -->
+<div id="hwPassphraseGate">
+ <section class="hw-passphrase-box" role="dialog" aria-modal="true" aria-labelledby="hwPassphraseTitle" aria-describedby="hwPassphraseHint">
+  <div aria-hidden="true" style="font-size:38px">🔐</div>
+  <h2 id="hwPassphraseTitle">霍格華茲・學院入口</h2>
+  <p id="hwPassphraseHint">學院大門已上鎖。<br>請輸入密語，開啟登入畫面。</p>
+  <form id="hwPassphraseForm">
+   <label for="hwPassphraseInput">通關密語</label>
+   <input id="hwPassphraseInput" type="password" placeholder="請輸入老師提供的密語" autocomplete="off" autocapitalize="off" spellcheck="false" required aria-describedby="hwPassphraseMsg">
+   <button id="hwPassphraseSubmit" type="submit" class="btn gold">🗝️ 解鎖學院大門</button>
+   <p id="hwPassphraseMsg" role="status" aria-live="polite"></p>
+  </form>
+  <p class="hw-passphrase-note">通過後仍須登入原本的學院帳號。</p>
+ </section>
+</div>
+<script id="hw-passphrase-script">
+(function(){
+ 'use strict';
+ // ===== 修改密語：只需更改下方引號內的文字（不要刪除引號）。 =====
+ const ENTRY_PASSPHRASE = '魔法學院開門';
+ // 注意：這是前端入口限制；密語可由原始碼查看，不取代後端登入與資料權限。
+ let unlocked=false;
+ const root=document.documentElement;
+ const gate=document.getElementById('hwPassphraseGate');
+ const input=document.getElementById('hwPassphraseInput');
+ const form=document.getElementById('hwPassphraseForm');
+ const msg=document.getElementById('hwPassphraseMsg');
+ window.hwPassphraseGate=Object.freeze({isUnlocked:()=>unlocked});
+ form.addEventListener('submit',function(event){
+  event.preventDefault();
+  if(input.value!==ENTRY_PASSPHRASE){
+   msg.textContent='密語不正確，請確認後再試一次。';
+   input.setAttribute('aria-invalid','true');input.value='';input.focus();return;
+  }
+  unlocked=true;input.value='';input.removeAttribute('aria-invalid');msg.textContent='';
+  gate.hidden=true;root.classList.remove('hw-passphrase-locked');
+  // 只啟動原本登入模組，不呼叫 hwGate.unlock，也不略過原本的身分驗證。
+  window.dispatchEvent(new Event('hw:passphrase-unlocked'));
+ });
+ input.addEventListener('input',function(){input.removeAttribute('aria-invalid');msg.textContent=''});
+ document.addEventListener('focusin',function(e){if(!unlocked&&!gate.contains(e.target))input.focus()});
+ gate.addEventListener('keydown',function(e){
+  if(unlocked)return;
+  if(e.key==='Escape'){e.preventDefault();return}
+  if(e.key!=='Tab')return;
+  const items=Array.from(gate.querySelectorAll('input,button')).filter(el=>!el.disabled);
+  const first=items[0],last=items[items.length-1];
+  if(e.shiftKey&&document.activeElement===first){e.preventDefault();last.focus()}
+  else if(!e.shiftKey&&document.activeElement===last){e.preventDefault();first.focus()}
+ });
+ const focusEntry=()=>{if(!unlocked)input.focus()};
+ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',focusEntry,{once:true});else focusEntry();
+})();
+</script>
+<div id="hwBootGate" role="status"><h2>霍格華茲題庫學院</h2><p>正在準備登入畫面…</p><noscript>請啟用 JavaScript 才能登入使用。</noscript></div>
 <header>
   <div class="brand"><img class="ico-md" data-ico="castle" alt="霍格華茲城堡"><div><h1>霍格華茲題庫學院</h1><small>「Mischief Managed」— 答錯的題目會自動收進錯題本</small></div></div>
   <button type="button" id="hwMenuToggle" class="btn hw-menu-toggle" aria-label="開啟魔法功能選單" aria-controls="hwMobileNav" aria-expanded="false"><span aria-hidden="true">☰</span> 選單</button>
@@ -1820,7 +1888,7 @@ document.addEventListener('hw:authenticated',async()=>{
  if(typeof officeUnlocked!=='undefined')officeUnlocked=false;
  },unlock:function(){ready=true;document.documentElement.classList.remove('hw-locked');document.querySelectorAll('body>header,main.wrap').forEach(e=>e.inert=false)}};
  ['show','startPick','startQuiz','startExam','restoreExam','startTimer','onTick','pickKey','fillInput','fillKey','submit','next','finish','gotoQ','toggleFlag','clearAns','confirmSubmit','submitExam','discardExam','practiceWrong','removeWrong','openOffice','openEditor','editQ','saveQ','delQ','clearBank','clearStats','viewLog','importCSV','importJSON','exportJSON','downloadText','persist','recordAnswer'].forEach(function(n){const original=window[n];if(typeof original==='function')window[n]=function(){if(!ready)return;return original.apply(this,arguments)}});
- document.addEventListener('click',function(e){if(!ready&&!e.target.closest('.hwa-mask,#hwBootGate')){e.preventDefault();e.stopImmediatePropagation()}},true);
+ document.addEventListener('click',function(e){if(!ready&&!e.target.closest('.hwa-mask,#hwBootGate,#hwPassphraseGate')){e.preventDefault();e.stopImmediatePropagation()}},true);
  document.addEventListener('play',function(e){if(!ready&&e.target.pause)e.target.pause()},true);
  window.hwGate.lock();
 })();
@@ -2091,7 +2159,7 @@ document.addEventListener('hw:authenticated',async()=>{
     $.switchBtn.addEventListener('click', function () { setMode(mode === 'login' ? 'register' : 'login'); });
     $.submit.addEventListener('click', submitForm);
     $.pwd.addEventListener('keydown', function (e) { if (e.key === 'Enter') submitForm(); });
-    document.addEventListener('focusin',function(e){if(!window.hwGate.isReady()&&!mask.contains(e.target))$.email.focus()});
+    document.addEventListener('focusin',function(e){if(!document.documentElement.classList.contains('hw-passphrase-locked')&&!window.hwGate.isReady()&&!mask.contains(e.target))$.email.focus()});
     mask.addEventListener('keydown',function(e){
       if(window.hwGate.isReady())return;
       if(e.key==='Escape'){e.preventDefault();return}
@@ -2230,6 +2298,11 @@ document.addEventListener('hw:authenticated',async()=>{
   }
 
   function init(){
+ // 密語通過前不建立登入介面、不載入登入 SDK，也不還原既有登入狀態。
+ if(!window.hwPassphraseGate||!window.hwPassphraseGate.isUnlocked()){
+  window.addEventListener('hw:passphrase-unlocked',init,{once:true});return;
+ }
+
     injectUI();installOfficeGuards();renderButton();
     if(NOT_CONFIGURED){setMsg('尚未設定 Supabase，請先填入專案設定。',true);return}
     loadSDK().then(function(){
